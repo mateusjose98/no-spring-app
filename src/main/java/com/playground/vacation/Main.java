@@ -1,7 +1,26 @@
 package com.playground.vacation;
 
-public class Main {
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.playground.vacation.bootstrap.Routes;
+import io.javalin.Javalin;
+import io.javalin.json.JavalinJackson;
+
+public final class Main {
+
+    private Main() {
+    }
+
     public static void main(String[] args) {
-        System.out.println("Hello world!");
+        var app = Javalin.create(config -> {
+            config.startup.showJavalinBanner = false;
+            config.jsonMapper(
+                    new JavalinJackson().updateMapper(mapper -> {
+                        mapper.registerModule(new JavaTimeModule());
+                        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+                    }));
+            Routes.register(config.routes);
+        });
+        app.start(8080);
     }
 }
