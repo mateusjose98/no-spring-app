@@ -1,10 +1,7 @@
 package com.playground.vacation;
 
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.playground.vacation.bootstrap.Routes;
-import io.javalin.Javalin;
-import io.javalin.json.JavalinJackson;
+import com.playground.vacation.bootstrap.ApplicationInfo;
+import com.playground.vacation.bootstrap.JavalinFactory;
 
 public final class Main {
 
@@ -12,15 +9,7 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        var app = Javalin.create(config -> {
-            config.startup.showJavalinBanner = false;
-            config.jsonMapper(
-                    new JavalinJackson().updateMapper(mapper -> {
-                        mapper.registerModule(new JavaTimeModule());
-                        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-                    }));
-            Routes.register(config.routes);
-        });
+        var app = JavalinFactory.create(ApplicationInfo.load());
         app.start(8080);
     }
 }
