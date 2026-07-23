@@ -13,7 +13,7 @@
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
          <javalin.version>7.2.2</javalin.version>
-        <jackson.version>2.19.2</jackson.version>
+         <jackson.version>2.21.0</jackson.version>
         <hikari.version>6.1.0</hikari.version>
         <h2.version>2.3.232</h2.version>
         <jdbi.version>3.54.0</jdbi.version>
