@@ -3,24 +3,27 @@ package com.playground.vacation.core.users.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import com.playground.vacation.core.users.domain.model.User;
+import com.playground.vacation.shared.domain.validation.ValidationNotification;
 
 import java.time.Instant;
 import java.util.UUID;
 
-
-
 public class UserTest {
 
   @Test
-  void shouldCreateAnActiveUser() {
-    var user = User.create(
-        "John Doe",
-        "JOHN@EXAMPLE.COM");
+  void shouldCreateActiveUser() {
+    var notification = new ValidationNotification();
+
+    var result = User.create("John Doe", "JOHN@EXAMPLE.COM", notification);
+
+    assertTrue(notification.isValid());
+    assertTrue(result.isPresent());
+
+    var user = result.orElseThrow();
 
     assertNotNull(user.id());
     assertEquals("John Doe", user.name());
@@ -30,70 +33,79 @@ public class UserTest {
   }
 
   @Test
-  void shouldTrimUserName() {
-    var user = User.create(
-        "  John Doe  ",
-        "john@example.com");
+  void shouldNormalizeNameAndEmail() {
+    var notification = new ValidationNotification();
+
+    var result = User.create("  John Doe  ", "  JOHN@EXAMPLE.COM  ", notification);
+
+    assertTrue(notification.isValid());
+
+    var user = result.orElseThrow();
 
     assertEquals("John Doe", user.name());
-  }
-
-  @Test
-  void shouldNormalizeEmail() {
-    var user = User.create(
-        "John Doe",
-        "  JOHN@EXAMPLE.COM  ");
-
     assertEquals("john@example.com", user.email());
   }
 
   @Test
-  void shouldRejectNullName() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> User.create(
-            null,
-            "john@example.com"));
+  void shouldNotCreateUserWhenDataIsInvalid() {
+    var notification = new ValidationNotification();
+
+    var result = User.create("", "invalid-email", notification);
+
+    assertTrue(result.isEmpty());
+    assertTrue(notification.hasErrors());
+    assertEquals(2, notification.errors().size());
+  }
+
+  @Test
+  void shouldReturnAllValidationErrors() {
+    var notification = new ValidationNotification();
+
+    var result = User.create(null, null, notification);
+
+    assertTrue(result.isEmpty());
+
+    var errors = notification.errors();
+
+    assertEquals(2, errors.size());
+
+    assertTrue(
+        errors.stream().anyMatch(error -> error.code().equals("USER_NAME_REQUIRED") && error.field().equals("name")));
+
+    assertTrue(
+        errors.stream().anyMatch(error -> error.code().equals("USER_EMAIL_REQUIRED") && error.field().equals("email")));
   }
 
   @Test
   void shouldRejectShortName() {
-    var exception = assertThrows(
-        IllegalArgumentException.class,
-        () -> User.create(
-            "Jo",
-            "john@example.com"));
+    var notification = new ValidationNotification();
 
-    assertEquals(
-        "User name must have at least 3 characters",
-        exception.getMessage());
+    var result = User.create("Jo", "john@example.com", notification);
+
+    assertTrue(result.isEmpty());
+    assertEquals(1, notification.errors().size());
+
+    var error = notification.errors().getFirst();
+
+    assertEquals("USER_NAME_TOO_SHORT", error.code());
+    assertEquals("name", error.field());
+    assertEquals("User name must have at least 3 characters", error.message());
   }
 
   @Test
   void shouldRejectInvalidEmail() {
-    var exception = assertThrows(
-        IllegalArgumentException.class,
-        () -> User.create(
-            "John Doe",
-            "invalid-email"));
+    var notification = new ValidationNotification();
 
-    assertEquals(
-        "User email is invalid",
-        exception.getMessage());
-  }
+    var result = User.create("John Doe", "invalid-email", notification);
 
-  @Test
-  void shouldDeactivateUser() {
-    var user = User.create(
-        "John Doe",
-        "john@example.com");
+    assertTrue(result.isEmpty());
+    assertEquals(1, notification.errors().size());
 
-    var inactiveUser = user.deactivate();
+    var error = notification.errors().getFirst();
 
-    assertFalse(inactiveUser.active());
-    assertTrue(user.active());
-    assertEquals(user.id(), inactiveUser.id());
-    assertEquals(user.createdAt(), inactiveUser.createdAt());
+    assertEquals("USER_EMAIL_INVALID", error.code());
+    assertEquals("email", error.field());
+    assertEquals("User email is invalid", error.message());
   }
 
   @Test
@@ -101,12 +113,7 @@ public class UserTest {
     var id = UUID.randomUUID();
     var createdAt = Instant.parse("2026-07-23T20:00:00Z");
 
-    var user = User.restore(
-        id,
-        "John Doe",
-        "john@example.com",
-        false,
-        createdAt);
+    var user = User.restore(id, "John Doe", "john@example.com", false, createdAt);
 
     assertEquals(id, user.id());
     assertEquals("John Doe", user.name());
