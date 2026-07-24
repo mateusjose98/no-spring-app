@@ -1,0 +1,202 @@
+package com.playground.vacation.integration.users;
+
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.playground.vacation.bootstrap.ApplicationProperties;
+import com.playground.vacation.bootstrap.DatabaseFactory;
+import com.playground.vacation.bootstrap.DatabaseFactory.DatabaseComponents;
+import com.playground.vacation.core.users.adapter.in.UserController;
+import com.playground.vacation.core.users.adapter.in.UserRoutes;
+import com.playground.vacation.core.users.adapter.out.JdbiUserRepository;
+import com.playground.vacation.core.users.application.service.CreateUserService;
+import com.playground.vacation.core.users.application.service.GetUserByIdService;
+
+import io.javalin.Javalin;
+
+class GetUserByIdIntegrationTest {
+
+  private DatabaseComponents database;
+  private Javalin app;
+  private HttpClient httpClient;
+  private ObjectMapper objectMapper;
+
+  @BeforeEach
+  void setUp() {
+    var properties = ApplicationProperties.load();
+
+    database = DatabaseFactory.create(properties);
+
+    var userRepository = new JdbiUserRepository(
+        database.jdbi());
+
+    var createUserService = new CreateUserService(
+        userRepository);
+
+    var getUserByIdService = new GetUserByIdService(
+        userRepository);
+
+    var userController = new UserController(
+        createUserService,
+        getUserByIdService);
+
+    app = Javalin.create(config ->
+        UserRoutes.register(
+            config.routes,
+            userController));
+
+    app.start(0);
+
+    httpClient = HttpClient.newHttpClient();
+    objectMapper = new ObjectMapper();
+  }
+
+  @AfterEach
+  void tearDown() {
+    if (app != null) {
+      app.stop();
+    }
+
+    if (database != null) {
+      database.close();
+    }
+  }
+
+  @Test
+  void shouldGetUserById() throws Exception {
+    var email = "get-user-%s@example.com"
+        .formatted(UUID.randomUUID());
+
+    var createResponse = postUser(
+        "John Doe",
+        email);
+
+    assertEquals(
+        201,
+        createResponse.statusCode());
+
+    JsonNode createBody = objectMapper.readTree(
+        createResponse.body());
+
+    var id = createBody.at("/data/id").asText();
+
+    var getResponse = getUser(id);
+
+    assertEquals(
+        200,
+        getResponse.statusCode());
+
+    JsonNode getBody = objectMapper.readTree(
+        getResponse.body());
+
+    assertTrue(
+        getBody.get("success").asBoolean());
+
+    assertTrue(
+        getBody.get("errors").isEmpty());
+
+    assertEquals(
+        id,
+        getBody.at("/data/id").asText());
+
+    assertEquals(
+        "John Doe",
+        getBody.at("/data/name").asText());
+
+    assertEquals(
+        email,
+        getBody.at("/data/email").asText());
+
+    assertTrue(
+        getBody.at("/data/active").asBoolean());
+  }
+
+  private HttpResponse<String> postUser(
+      String name,
+      String email) throws Exception {
+
+    var body = """
+        {
+          "name": "%s",
+          "email": "%s"
+        }
+        """.formatted(name, email);
+
+    var request = HttpRequest.newBuilder()
+        .uri(uri("/users"))
+        .header("Content-Type", "application/json")
+        .POST(HttpRequest.BodyPublishers.ofString(body))
+        .build();
+
+    return httpClient.send(
+        request,
+        HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpResponse<String> getUser(
+      String id) throws Exception {
+
+    var request = HttpRequest.newBuilder()
+        .uri(uri("/users/" + id))
+        .GET()
+        .build();
+
+    return httpClient.send(
+        request,
+        HttpResponse.BodyHandlers.ofString());
+  }
+
+  private URI uri(String path) {
+    return URI.create(
+        "http://localhost:%d%s"
+            .formatted(app.port(), path));
+  }
+
+  @Test
+void shouldReturnNotFoundWhenUserDoesNotExist()
+    throws Exception {
+
+  var id = UUID.randomUUID().toString();
+
+  var response = getUser(id);
+
+  assertEquals(
+      404,
+      response.statusCode());
+
+  JsonNode body = objectMapper.readTree(
+      response.body());
+
+  assertTrue(
+      body.get("data").isNull());
+
+  assertEquals(
+      1,
+      body.get("errors").size());
+
+  assertEquals(
+      "USER_NOT_FOUND",
+      body.at("/errors/0/code").asText());
+
+  assertEquals(
+      "id",
+      body.at("/errors/0/field").asText());
+
+  assertEquals(
+      "User was not found",
+      body.at("/errors/0/message").asText());
+}
+}

@@ -18,5 +18,6 @@ public final class UserRoutes {
         "User controller is required");
 
     routes.post("/users", controller::create);
+    routes.get("/users/{id}", controller::getById);
   }
 }
