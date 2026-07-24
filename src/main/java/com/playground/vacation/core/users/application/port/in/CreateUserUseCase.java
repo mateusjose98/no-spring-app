@@ -1,0 +1,13 @@
+package com.playground.vacation.core.users.application.port.in;
+
+import com.playground.vacation.shared.application.result.UseCaseResult;
+
+public interface CreateUserUseCase {
+
+    UseCaseResult<CreateUserOutput> execute(CreateUserInput command);
+
+    record CreateUserInput(
+            String name,
+            String email) {
+    }
+}
