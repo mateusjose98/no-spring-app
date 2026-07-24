@@ -28,122 +28,204 @@ import io.javalin.Javalin;
 
 public class CreateUserIntegrationTest {
 
-  private DatabaseComponents database;
-  private JdbiUserRepository userRepository;
-  private Javalin app;
-  private HttpClient httpClient;
-  private ObjectMapper objectMapper;
+    private DatabaseComponents database;
+    private JdbiUserRepository userRepository;
+    private Javalin app;
+    private HttpClient httpClient;
+    private ObjectMapper objectMapper;
 
-  @BeforeEach
-  void setUp() {
-    var properties = ApplicationProperties.load();
-    database = DatabaseFactory.create(properties);
+    @BeforeEach
+    void setUp() {
+        var properties = ApplicationProperties.load();
+        database = DatabaseFactory.create(properties);
 
-    userRepository = new JdbiUserRepository(
-        database.jdbi());
+        userRepository = new JdbiUserRepository(
+                database.jdbi());
 
-    var createUserService = new CreateUserService(
-        userRepository);
+        var createUserService = new CreateUserService(
+                userRepository);
 
-    var userController = new UserController(
-        createUserService);
+        var userController = new UserController(
+                createUserService);
 
-    app = Javalin.create(config -> UserRoutes.register(
-        config.routes,
-        userController));
+        app = Javalin.create(config -> UserRoutes.register(
+                config.routes,
+                userController));
 
-    app.start(0);
+        app.start(0);
 
-    httpClient = HttpClient.newHttpClient();
-    objectMapper = new ObjectMapper();
-  }
-
-  @AfterEach
-  void tearDown() {
-    if (app != null) {
-      app.stop();
+        httpClient = HttpClient.newHttpClient();
+        objectMapper = new ObjectMapper();
     }
 
-    if (database != null) {
-      database.close();
-    }
-  }
-
-  @Test
-  void shouldCreateAndPersistUser() throws Exception {
-    var email = "integration-%s@example.com"
-        .formatted(UUID.randomUUID());
-
-    var response = postUser(
-        "José Mateus",
-        email);
-
-    assertEquals(201, response.statusCode());
-
-    JsonNode body = objectMapper.readTree(
-        response.body());
-
-    assertTrue(body.get("success").asBoolean());
-    assertTrue(body.get("errors").isArray());
-    assertTrue(body.get("errors").isEmpty());
-
-    assertEquals(
-        "José Mateus",
-        body.at("/data/name").asText());
-
-    assertEquals(
-        email,
-        body.at("/data/email").asText());
-
-    assertTrue(
-        body.at("/data/active").asBoolean());
-
-    var id = body.at("/data/id").asText();
-
-    assertFalse(id.isBlank());
-
-    var persistedUser = userRepository.findByEmail(email);
-
-    assertTrue(persistedUser.isPresent());
-
-    assertEquals(
-        UUID.fromString(id),
-        persistedUser.orElseThrow().id());
-
-    assertEquals(
-        "José Mateus",
-        persistedUser.orElseThrow().name());
-
-    assertEquals(
-        email,
-        persistedUser.orElseThrow().email());
-
-    assertTrue(
-        persistedUser.orElseThrow().active());
-  }
-
-  private HttpResponse<String> postUser(
-      String name,
-      String email) throws Exception {
-
-    var body = """
-        {
-          "name": "%s",
-          "email": "%s"
+    @AfterEach
+    void tearDown() {
+        if (app != null) {
+            app.stop();
         }
-        """.formatted(name, email);
 
-    var request = HttpRequest.newBuilder()
-        .uri(URI.create(
-            "http://localhost:%d/users"
-                .formatted(app.port())))
-        .header("Content-Type", "application/json")
-        .POST(
-            HttpRequest.BodyPublishers.ofString(body))
-        .build();
+        if (database != null) {
+            database.close();
+        }
+    }
 
-    return httpClient.send(
-        request,
-        HttpResponse.BodyHandlers.ofString());
-  }
+    @Test
+    void shouldReturnConflictWhenEmailAlreadyExists()
+            throws Exception {
+
+        var email = "duplicate-%s@example.com"
+                .formatted(UUID.randomUUID());
+
+        var firstResponse = postUser(
+                "First User",
+                email);
+
+        assertEquals(201, firstResponse.statusCode());
+
+        var secondResponse = postUser(
+                "Second User",
+                email);
+
+        assertEquals(409, secondResponse.statusCode());
+
+        JsonNode body = objectMapper.readTree(
+                secondResponse.body());
+
+        assertFalse(body.get("success").asBoolean());
+        assertTrue(body.get("data").isNull());
+
+        assertEquals(
+                1,
+                body.get("errors").size());
+
+        assertEquals(
+                "USER_EMAIL_ALREADY_EXISTS",
+                body.at("/errors/0/code").asText());
+
+        assertEquals(
+                "email",
+                body.at("/errors/0/field").asText());
+
+        var persistedUser = userRepository
+                .findByEmail(email)
+                .orElseThrow();
+
+        assertEquals(
+                "First User",
+                persistedUser.name());
+    }
+
+    @Test
+    void shouldCreateAndPersistUser() throws Exception {
+        var email = "integration-%s@example.com"
+                .formatted(UUID.randomUUID());
+
+        var response = postUser(
+                "José Mateus",
+                email);
+
+        assertEquals(201, response.statusCode());
+
+        JsonNode body = objectMapper.readTree(
+                response.body());
+
+        assertTrue(body.get("success").asBoolean());
+        assertTrue(body.get("errors").isArray());
+        assertTrue(body.get("errors").isEmpty());
+
+        assertEquals(
+                "José Mateus",
+                body.at("/data/name").asText());
+
+        assertEquals(
+                email,
+                body.at("/data/email").asText());
+
+        assertTrue(
+                body.at("/data/active").asBoolean());
+
+        var id = body.at("/data/id").asText();
+
+        assertFalse(id.isBlank());
+
+        var persistedUser = userRepository.findByEmail(email);
+
+        assertTrue(persistedUser.isPresent());
+
+        assertEquals(
+                UUID.fromString(id),
+                persistedUser.orElseThrow().id());
+
+        assertEquals(
+                "José Mateus",
+                persistedUser.orElseThrow().name());
+
+        assertEquals(
+                email,
+                persistedUser.orElseThrow().email());
+
+        assertTrue(
+                persistedUser.orElseThrow().active());
+    }
+
+    @Test
+    void shouldReturnValidationErrorWhenUserDataIsInvalid()
+            throws Exception {
+
+        var response = postUser(
+                "",
+                "invalid-email");
+
+        assertEquals(422, response.statusCode());
+
+        JsonNode body = objectMapper.readTree(
+                response.body());
+
+        assertFalse(body.get("success").asBoolean());
+        assertTrue(body.get("data").isNull());
+
+        assertTrue(body.get("errors").isArray());
+        assertEquals(2, body.get("errors").size());
+
+        assertEquals(
+                "USER_NAME_REQUIRED",
+                body.at("/errors/0/code").asText());
+
+        assertEquals(
+                "name",
+                body.at("/errors/0/field").asText());
+
+        assertEquals(
+                "USER_EMAIL_INVALID",
+                body.at("/errors/1/code").asText());
+
+        assertEquals(
+                "email",
+                body.at("/errors/1/field").asText());
+    }
+
+    private HttpResponse<String> postUser(
+            String name,
+            String email) throws Exception {
+
+        var body = """
+                {
+                  "name": "%s",
+                  "email": "%s"
+                }
+                """.formatted(name, email);
+
+        var request = HttpRequest.newBuilder()
+                .uri(URI.create(
+                        "http://localhost:%d/users"
+                                .formatted(app.port())))
+                .header("Content-Type", "application/json")
+                .POST(
+                        HttpRequest.BodyPublishers.ofString(body))
+                .build();
+
+        return httpClient.send(
+                request,
+                HttpResponse.BodyHandlers.ofString());
+    }
 }
