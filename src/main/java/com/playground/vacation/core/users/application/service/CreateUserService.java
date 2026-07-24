@@ -13,52 +13,52 @@ import com.playground.vacation.shared.domain.validation.ValidationNotification;
 
 public final class CreateUserService implements CreateUserUseCase {
 
-  private final UserRepository userRepository;
+    private final UserRepository userRepository;
 
-  public CreateUserService(UserRepository userRepository) {
-    this.userRepository = Objects.requireNonNull(
-        userRepository,
-        "User repository is required");
-  }
-
-  @Override
-  public UseCaseResult<CreateUserOutput> execute(
-      CreateUserUseCase.CreateUserInput input) {
-    if (input == null) {
-      return UseCaseResult.validationFailure(
-          List.of(
-              ValidationError.global(
-                  "CREATE_USER_COMMAND_REQUIRED",
-                  "Create user command is required")));
+    public CreateUserService(UserRepository userRepository) {
+        this.userRepository = Objects.requireNonNull(
+                userRepository,
+                "User repository is required");
     }
 
-    var notification = new ValidationNotification();
+    @Override
+    public UseCaseResult<CreateUserOutput> execute(
+            CreateUserUseCase.CreateUserInput input) {
+        if (input == null) {
+            return UseCaseResult.validationFailure(
+                    List.of(
+                            ValidationError.global(
+                                    "CREATE_USER_INPUT_REQUIRED",
+                                    "Create user command is required")));
+        }
 
-    var optionalUser = User.create(
-        input.name(),
-        input.email(),
-        notification);
+        var notification = new ValidationNotification();
 
-    if (notification.hasErrors()) {
-      return UseCaseResult.validationFailure(
-          notification.errors());
+        var optionalUser = User.create(
+                input.name(),
+                input.email(),
+                notification);
+
+        if (notification.hasErrors()) {
+            return UseCaseResult.validationFailure(
+                    notification.errors());
+        }
+
+        User user = optionalUser.orElseThrow(
+                () -> new IllegalStateException(
+                        "User creation returned no user without validation errors"));
+
+        if (userRepository.findByEmail(user.email()).isPresent()) {
+            return UseCaseResult.conflict(
+                    ValidationError.field(
+                            "USER_EMAIL_ALREADY_EXISTS",
+                            "email",
+                            "A user with this email already exists"));
+        }
+
+        userRepository.save(user);
+
+        return UseCaseResult.success(
+                CreateUserOutput.from(user));
     }
-
-    User user = optionalUser.orElseThrow(
-        () -> new IllegalStateException(
-            "User creation returned no user without validation errors"));
-
-    if (userRepository.findByEmail(user.email()).isPresent()) {
-      return UseCaseResult.conflict(
-          ValidationError.field(
-              "USER_EMAIL_ALREADY_EXISTS",
-              "email",
-              "A user with this email already exists"));
-    }
-
-    userRepository.save(user);
-
-    return UseCaseResult.success(
-        CreateUserOutput.from(user));
-  }
 }

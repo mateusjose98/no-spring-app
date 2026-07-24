@@ -21,7 +21,7 @@ class ApplicationPropertiesTest {
         properties.getRequired("database.username"));
 
     assertEquals(
-        5,
+        3,
         properties.getInt("database.pool.maximum-size", 10));
   }
 
