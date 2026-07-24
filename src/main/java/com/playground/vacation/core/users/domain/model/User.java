@@ -1,6 +1,7 @@
 package com.playground.vacation.core.users.domain.model;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -52,7 +53,7 @@ public final class User {
             normalizedName,
             normalizedEmail,
             true,
-            Instant.now()));
+            Instant.now().truncatedTo(ChronoUnit.MICROS)));
   }
 
   public static User restore(

@@ -4,6 +4,9 @@ import com.playground.vacation.bootstrap.ApplicationInfo;
 import com.playground.vacation.bootstrap.ApplicationProperties;
 import com.playground.vacation.bootstrap.DatabaseFactory;
 import com.playground.vacation.bootstrap.JavalinFactory;
+import com.playground.vacation.core.users.adapter.in.UserController;
+import com.playground.vacation.core.users.adapter.out.JdbiUserRepository;
+import com.playground.vacation.core.users.application.service.CreateUserService;
 
 public final class Main {
 
@@ -15,7 +18,14 @@ public final class Main {
 
         var applicationInfo = ApplicationInfo.from(properties);
         var database = DatabaseFactory.create(properties);
-        var app = JavalinFactory.create(applicationInfo);
+
+        var userRepository = new JdbiUserRepository(database.jdbi());
+        var createUserService = new CreateUserService(userRepository);
+        var userController = new UserController(createUserService);
+
+        var app = JavalinFactory.create(
+                applicationInfo,
+                userController);
 
         Runtime.getRuntime().addShutdownHook(
                 new Thread(database::close));
