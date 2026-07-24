@@ -7,8 +7,10 @@ import io.javalin.config.RoutesConfig;
 import java.time.Instant;
 import java.util.Objects;
 
+import com.playground.vacation.core.supplier.adapter.in.SupplierController;
 import com.playground.vacation.core.users.adapter.in.UserController;
 import com.playground.vacation.core.users.adapter.in.UserRoutes;
+import com.playground.vacation.core.supplier.adapter.in.SupplierRoutes;
 
 public final class Routes {
 
@@ -18,7 +20,8 @@ public final class Routes {
   public static void register(
       RoutesConfig routes,
       ApplicationInfo applicationInfo,
-      UserController userController) {
+      UserController userController, 
+      SupplierController supplierController) {
     Objects.requireNonNull(routes, "Routes are required");
     Objects.requireNonNull(
         applicationInfo,
@@ -26,6 +29,7 @@ public final class Routes {
 
     registerHealthRoute(routes, applicationInfo);
     UserRoutes.register(routes, userController);
+    SupplierRoutes.register(routes, supplierController);
   }
 
   private static void registerHealthRoute(

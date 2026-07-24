@@ -1,6 +1,7 @@
 package com.playground.vacation.bootstrap;
 
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.playground.vacation.core.supplier.adapter.in.SupplierController;
 import com.playground.vacation.core.users.adapter.in.UserController;
 
 import io.javalin.Javalin;
@@ -13,7 +14,8 @@ public final class JavalinFactory {
 
   public static Javalin create(
       ApplicationInfo applicationInfo,
-      UserController userController) {
+      UserController userController,
+      SupplierController supplierController) {
     var jsonMapper = createJsonMapper();
 
     return Javalin.create(config -> {
@@ -23,7 +25,8 @@ public final class JavalinFactory {
       Routes.register(
           config.routes,
           applicationInfo,
-          userController);
+          userController,
+          supplierController);
     });
   }
 
