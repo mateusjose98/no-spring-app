@@ -1,8 +1,10 @@
 package com.playground.vacation.bootstrap;
 
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.playground.vacation.core.products.adapter.in.ProductController;
 import com.playground.vacation.core.supplier.adapter.in.SupplierController;
 import com.playground.vacation.core.users.adapter.in.UserController;
+import com.playground.vacation.shared.adapter.in.http.GlobalExceptionHandler;
 
 import io.javalin.Javalin;
 import io.javalin.json.JavalinJackson;
@@ -15,18 +17,21 @@ public final class JavalinFactory {
   public static Javalin create(
       ApplicationInfo applicationInfo,
       UserController userController,
-      SupplierController supplierController) {
+      SupplierController supplierController,
+      ProductController productController) {
     var jsonMapper = createJsonMapper();
 
     return Javalin.create(config -> {
       config.startup.showJavalinBanner = false;
       config.jsonMapper(jsonMapper);
-
+      GlobalExceptionHandler.register(
+          config.routes);
       Routes.register(
           config.routes,
           applicationInfo,
           userController,
-          supplierController);
+          supplierController,
+          productController);
     });
   }
 
