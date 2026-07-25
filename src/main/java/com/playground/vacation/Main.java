@@ -9,6 +9,7 @@ import com.playground.vacation.core.supplier.adapter.in.SupplierController;
 import com.playground.vacation.core.inventory.adapter.in.InventoryController;
 import com.playground.vacation.core.inventory.adapter.out.JdbiInventoryUnitOfWork;
 import com.playground.vacation.core.inventory.application.service.RegisterStockEntryService;
+import com.playground.vacation.core.inventory.application.service.RegisterStockExitService;
 import com.playground.vacation.core.products.adapter.in.ProductController;
 import com.playground.vacation.core.supplier.adapter.out.JdbiSupplierRepository;
 import com.playground.vacation.core.supplier.application.service.CreateSupplierService;
@@ -31,6 +32,8 @@ public final class Main {
                                 database.jdbi());
                 var registerStockEntryService = new RegisterStockEntryService(
                                 inventoryUnitOfWork);
+                var registerStockExitService = new RegisterStockExitService(
+                                inventoryUnitOfWork);
                 var createUserService = new CreateUserService(userRepository);
                 var getUserByIdService = new GetUserByIdService(userRepository);
                 var createSupplierService = new CreateSupplierService(supplierRepository);
@@ -41,7 +44,8 @@ public final class Main {
                 var supplierController = new SupplierController(createSupplierService);
                 var productController = new ProductController(createProductService);
                 var inventoryController = new InventoryController(
-                                registerStockEntryService);
+                                registerStockEntryService,
+                                registerStockExitService);
 
                 var app = JavalinFactory.create(
                                 userController,

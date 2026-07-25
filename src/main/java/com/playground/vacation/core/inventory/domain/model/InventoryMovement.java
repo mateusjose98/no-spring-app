@@ -74,6 +74,24 @@ public final class InventoryMovement {
             Instant.now().truncatedTo(ChronoUnit.MICROS)));
   }
 
+  public static Optional<InventoryMovement> createExit(
+      UUID productId,
+      UUID userId,
+      long quantity,
+      String reason,
+      ValidationNotification notification) {
+    Objects.requireNonNull(notification, "Validation notification is required");
+    var normalizedReason = normalizeReason(reason);
+    validate(productId, userId, quantity, normalizedReason, notification);
+    if (notification.hasErrors()) {
+      return Optional.empty();
+    }
+    return Optional.of(new InventoryMovement(
+        UUID.randomUUID(), productId, userId, InventoryMovementType.EXIT,
+        quantity, normalizedReason,
+        Instant.now().truncatedTo(ChronoUnit.MICROS)));
+  }
+
   public static InventoryMovement restore(
       UUID id,
       UUID productId,

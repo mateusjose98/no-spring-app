@@ -24,5 +24,8 @@ public final class InventoryRoutes {
     routes.post(
         "/inventory/entries",
         controller::registerEntry);
+    routes.post(
+        "/inventory/exits",
+        controller::registerExit);
   }
 }

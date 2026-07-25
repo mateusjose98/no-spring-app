@@ -51,6 +51,23 @@ public final class InventoryBalance {
         now());
   }
 
+  public InventoryBalance subtract(long amount) {
+    if (amount <= 0) {
+      throw new IllegalArgumentException(
+          "Inventory amount must be greater than zero");
+    }
+
+    if (quantity < amount) {
+      throw new IllegalArgumentException(
+          "Inventory balance cannot be negative");
+    }
+
+    return new InventoryBalance(
+        productId,
+        quantity - amount,
+        now());
+  }
+
   private static Instant now() {
     return Instant.now()
         .truncatedTo(ChronoUnit.MICROS);
