@@ -1,10 +1,11 @@
 package com.playground.vacation.core.users.adapter.out;
 
-import java.util.Objects;
-import java.util.UUID;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.jdbi.v3.core.Jdbi;
@@ -13,6 +14,7 @@ import org.jdbi.v3.core.statement.StatementContext;
 
 import com.playground.vacation.core.users.application.port.out.UserRepository;
 import com.playground.vacation.core.users.domain.model.User;
+import com.playground.vacation.core.users.domain.model.UserPermission;
 
 public final class JdbiUserRepository implements UserRepository {
 
@@ -26,7 +28,10 @@ public final class JdbiUserRepository implements UserRepository {
 
   @Override
   public void save(User user) {
-    jdbi.useHandle(handle -> handle.createUpdate("""
+    Objects.requireNonNull(user, "User is required");
+
+    jdbi.inTransaction(handle -> {
+      var insertedRows = handle.createUpdate("""
         INSERT INTO users (
             id,
             name,
@@ -47,28 +52,48 @@ public final class JdbiUserRepository implements UserRepository {
         .bind("email", user.email())
         .bind("active", user.active())
         .bind("createdAt", user.createdAt())
-        .execute());
+        .execute();
+
+      if (insertedRows != 1) {
+        throw new IllegalStateException(
+            "User insert affected an unexpected number of rows");
+      }
+
+      user.permissions().forEach(permission -> {
+        var permissionRows = handle.createUpdate("""
+            INSERT INTO user_permissions (
+                user_id,
+                permission
+            )
+            VALUES (
+                :userId,
+                :permission
+            )
+            """)
+            .bind("userId", user.id())
+            .bind("permission", permission.name())
+            .execute();
+
+        if (permissionRows != 1) {
+          throw new IllegalStateException(
+              "User permission insert affected an unexpected number of rows");
+        }
+      });
+      return null;
+    });
   }
 
   @Override
   public Optional<User> findById(UUID id) {
-    return jdbi.withHandle(handle -> handle.createQuery("""
-        SELECT
-            id,
-            name,
-            email,
-            active,
-            created_at
-        FROM users
-        WHERE id = :id
-        """)
-        .bind("id", id)
-        .map(new UserRowMapper())
-        .findOne());
+    return findBy("id", id);
   }
 
   @Override
   public Optional<User> findByEmail(String email) {
+    return findBy("email", email);
+  }
+
+  private Optional<User> findBy(String field, Object value) {
     return jdbi.withHandle(handle -> handle.createQuery("""
         SELECT
             id,
@@ -77,11 +102,36 @@ public final class JdbiUserRepository implements UserRepository {
             active,
             created_at
         FROM users
-        WHERE email = :email
-        """)
-        .bind("email", email)
+        WHERE %s = :value
+        """.formatted(field))
+        .bind("value", value)
         .map(new UserRowMapper())
-        .findOne());
+        .findOne()
+        .map(user -> restorePermissions(handle, user)));
+  }
+
+  private User restorePermissions(
+      org.jdbi.v3.core.Handle handle,
+      User user) {
+
+    var permissions = EnumSet.noneOf(UserPermission.class);
+    handle.createQuery("""
+        SELECT permission
+        FROM user_permissions
+        WHERE user_id = :userId
+        """)
+        .bind("userId", user.id())
+        .mapTo(String.class)
+        .map(UserPermission::valueOf)
+        .forEach(permissions::add);
+
+    return User.restore(
+        user.id(),
+        user.name(),
+        user.email(),
+        user.active(),
+        permissions,
+        user.createdAt());
   }
 
   private static final class UserRowMapper
@@ -100,7 +150,7 @@ public final class JdbiUserRepository implements UserRepository {
           resultSet.getBoolean("active"),
           resultSet.getObject(
               "created_at",
-              java.time.OffsetDateTime.class)
+              OffsetDateTime.class)
               .toInstant());
     }
   }

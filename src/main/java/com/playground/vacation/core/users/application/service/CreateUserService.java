@@ -35,9 +35,10 @@ public final class CreateUserService implements CreateUserUseCase {
         var notification = new ValidationNotification();
 
         var optionalUser = User.create(
-                input.name(),
-                input.email(),
-                notification);
+        input.name(),
+        input.email(),
+        input.permissions(),
+        notification);
 
         if (notification.hasErrors()) {
             return UseCaseResult.validationFailure(

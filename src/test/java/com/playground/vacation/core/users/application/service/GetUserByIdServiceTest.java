@@ -2,6 +2,7 @@ package com.playground.vacation.core.users.application.service;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.playground.vacation.core.users.application.port.in.GetUserByIdUseCase.GetUserByIdInput;
 import com.playground.vacation.core.users.application.port.out.UserRepository;
 import com.playground.vacation.core.users.domain.model.User;
+import com.playground.vacation.core.users.domain.model.UserPermission;
 import com.playground.vacation.shared.application.result.ResultType;
 import com.playground.vacation.shared.domain.validation.ValidationNotification;
 
@@ -40,6 +42,7 @@ class GetUserByIdServiceTest {
     var user = User.create(
         "John Doe",
         "john.doe@example.com",
+        Set.of(UserPermission.INVENTORY_READ),
         notification)
         .orElseThrow();
 
@@ -57,6 +60,7 @@ class GetUserByIdServiceTest {
     assertEquals(user.name(), output.name());
     assertEquals(user.email(), output.email());
     assertEquals(user.active(), output.active());
+    assertEquals(user.permissions(), output.permissions());
     assertEquals(user.createdAt(), output.createdAt());
   }
 

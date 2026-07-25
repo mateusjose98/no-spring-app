@@ -3,6 +3,7 @@ package com.playground.vacation.core.users.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
@@ -11,6 +12,9 @@ import com.playground.vacation.shared.domain.validation.ValidationNotification;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Set;
+
+import com.playground.vacation.core.users.domain.model.UserPermission;
 
 public class UserTest {
 
@@ -120,5 +124,23 @@ public class UserTest {
     assertEquals("john@example.com", user.email());
     assertFalse(user.active());
     assertEquals(createdAt, user.createdAt());
+  }
+
+  @Test
+  void shouldCreateUserWithImmutablePermissions() {
+    var notification = new ValidationNotification();
+
+    var user = User.create(
+        "John Doe",
+        "john@example.com",
+        Set.of(UserPermission.USER_READ, UserPermission.INVENTORY_WRITE),
+        notification).orElseThrow();
+
+    assertEquals(
+        Set.of(UserPermission.USER_READ, UserPermission.INVENTORY_WRITE),
+        user.permissions());
+    assertThrows(
+        UnsupportedOperationException.class,
+        () -> user.permissions().add(UserPermission.USER_WRITE));
   }
 }

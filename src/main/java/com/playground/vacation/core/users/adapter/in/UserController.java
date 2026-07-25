@@ -75,7 +75,8 @@ public final class UserController {
 
     var input = new CreateUserInput(
         request.name(),
-        request.email());
+        request.email(),
+        request.permissions());
 
     var result = createUserUseCase.execute(input);
 

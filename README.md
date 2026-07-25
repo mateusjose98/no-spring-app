@@ -26,9 +26,9 @@ Em falhas, `success` é `false`, `data` é `null` e `errors` contém itens `{ "c
 
 **Acesso:** `POST /users`.
 
-**Entrada:** `name` é o nome (3 a 150 caracteres); `email` é o e-mail único do usuário. Nome é removido de espaços externos; e-mail é removido de espaços e normalizado para minúsculas.
+**Entrada:** `name` é o nome (3 a 150 caracteres); `email` é o e-mail único do usuário; `permissions` é uma lista opcional de permissões. Nome é removido de espaços externos; e-mail é removido de espaços e normalizado para minúsculas. Quando omitida, a lista de permissões inicia vazia.
 
-**Saída de sucesso (201):** `id` UUID, `name`, `email`, `active: true` e `createdAt` em ISO-8601.
+**Saída de sucesso (201):** `id` UUID, `name`, `email`, `active: true`, `permissions` e `createdAt` em ISO-8601.
 
 **Caminho padrão:** valida os dados, verifica se o e-mail já existe, cria o usuário ativo e o persiste.
 
@@ -40,11 +40,23 @@ Em falhas, `success` é `false`, `data` é `null` e `errors` contém itens `{ "c
 
 **Entrada:** `id` é um UUID no path.
 
-**Saída de sucesso (200):** `id`, `name`, `email`, `active` e `createdAt`.
+**Saída de sucesso (200):** `id`, `name`, `email`, `active`, `permissions` e `createdAt`.
 
 **Caminho padrão:** procura o usuário pelo identificador e devolve seu estado atual.
 
 **Caminhos alternativos:** UUID malformado retorna 400 `USER_ID_INVALID`; ID nulo no caso de uso retorna 422 `USER_ID_REQUIRED`; usuário inexistente retorna 404 `USER_NOT_FOUND`.
+
+### Permissões iniciais de usuário
+
+As permissões são valores de domínio persistidos por usuário e retornados pela API. Elas ainda **não** ativam autenticação, autorização de endpoints, controle de sessão ou qualquer decisão de segurança.
+
+- `USER_READ` — consultar/listar outros usuários.
+- `USER_WRITE` — criar ou alterar outros usuários.
+- `USER_SELF_WRITE` — criar ou alterar o próprio usuário.
+- `USER_DELETE` — excluir outros usuários.
+- `USER_SELF_DELETE` — excluir o próprio usuário.
+- `INVENTORY_READ` — consultar o estoque.
+- `INVENTORY_WRITE` — criar ou alterar movimentações de estoque.
 
 ### Criar fornecedor — `CreateSupplierUseCase`
 

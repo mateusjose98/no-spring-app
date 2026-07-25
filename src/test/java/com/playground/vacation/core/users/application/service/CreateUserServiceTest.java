@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.playground.vacation.core.users.application.port.in.CreateUserUseCase.CreateUserInput;
 import com.playground.vacation.core.users.application.port.out.UserRepository;
 import com.playground.vacation.core.users.domain.model.User;
+import com.playground.vacation.core.users.domain.model.UserPermission;
 import com.playground.vacation.shared.application.result.ResultType;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,7 +41,8 @@ class CreateUserServiceTest {
 
         var input = new CreateUserInput(
                 "John Doe",
-                " JOHN@EXAMPLE.COM ");
+                " JOHN@EXAMPLE.COM ",
+                Set.of(UserPermission.USER_READ));
 
         var result = service.execute(input);
 
@@ -54,6 +57,7 @@ class CreateUserServiceTest {
         assertEquals("John Doe", output.name());
         assertEquals("john@example.com", output.email());
         assertTrue(output.active());
+        assertEquals(Set.of(UserPermission.USER_READ), output.permissions());
         assertNotNull(output.createdAt());
 
         verify(userRepository).findByEmail("john@example.com");
@@ -68,6 +72,7 @@ class CreateUserServiceTest {
         assertEquals(output.name(), savedUser.name());
         assertEquals(output.email(), savedUser.email());
         assertEquals(output.active(), savedUser.active());
+        assertEquals(output.permissions(), savedUser.permissions());
         assertEquals(output.createdAt(), savedUser.createdAt());
     }
 
