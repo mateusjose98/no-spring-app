@@ -1,119 +1,188 @@
 # No Spring App
 
-Backend ERP em Java 21, monolito modular com arquitetura hexagonal e composição manual. Não utiliza Spring: HTTP é Javalin, persistência é Jdbi/HikariCP e o schema é versionado por Flyway.
+Backend ERP em Java 21, organizado como monólito modular com arquitetura hexagonal e composição manual. Não utiliza Spring. A camada HTTP usa Javalin, a persistência usa Jdbi com HikariCP e o schema é versionado pelo Flyway.
 
-## Executar
+## Visão geral
 
-Requer JDK 21 e Maven 3.9+.
+O projeto possui os módulos de usuários, fornecedores, produtos e estoque. As dependências são ligadas explicitamente em `Main`; o domínio não depende de HTTP, Jdbi ou SQL.
+
+```text
+HTTP -> controller -> caso de uso -> port/out -> adaptador Jdbi
+                         |
+                       domínio
+```
+
+Principais tecnologias:
+
+* Java 21 e Maven
+* Javalin 7 e Jackson
+* Jdbi, HikariCP, Flyway e H2
+* Argon2 para hashing de senhas
+* JWT assinado com chave EC P-256
+* JUnit 5 e Mockito
+
+## Requisitos e execução
+
+Requer JDK 21 e Maven 3.9 ou superior.
 
 ```bash
+# Executa a aplicação localmente em http://localhost:8080
 mvn clean compile exec:java
+
+# Executa a suíte de testes
 mvn test
+
+# Gera o JAR executável com dependências
 mvn clean package
 ```
 
-O servidor inicia na porta `8080` por padrão. Todas as respostas de negócio usam:
+O ambiente local usa H2 em arquivo em `./data/vacation`. Os testes usam H2 em memória. As migrations são aplicadas automaticamente na inicialização.
 
-```json
-{ "success": true, "data": {}, "errors": [] }
+Também há um `Dockerfile` multiestágio. A imagem resultante expõe a porta `8080`, executa como usuário não privilegiado e consulta `GET /health` no health check.
+
+## Configuração
+
+As propriedades ficam em `src/main/resources/application.properties`.
+
+| Grupo | Propriedades relevantes |
+| --- | --- |
+| Aplicação | `application.name`, `application.version` |
+| HTTP | `server.port`, `server.max-request-size-bytes`, `server.cors.allowed-origins`, `server.cors.allow-credentials`, `server.secure-cookie` |
+| Banco | `database.url`, `database.username`, `database.password`, `database.pool.*` |
+| JWT | `security.jwt.issuer`, `security.jwt.audience`, `security.jwt.access-token-seconds`, `security.jwt.refresh-token-days`, `security.jwt.private-key-base64`, `security.jwt.public-key-base64` |
+| Login | `security.login.max-attempts`, `security.login.lockout-seconds` |
+| Administrador inicial | `security.bootstrap-admin.email`, `security.bootstrap-admin.password` |
+
+Se as chaves JWT não forem configuradas, a aplicação gera uma chave EC efêmera na inicialização. Para manter tokens válidos entre reinicializações, configure o par de chaves Base64. Em produção, use HTTPS, defina `server.secure-cookie=true` e substitua ou remova as credenciais padrão do administrador inicial antes da implantação.
+
+Na primeira inicialização, quando configurado e inexistente, o administrador recebe todas as permissões. A senha é armazenada com Argon2.
+
+## Autenticação e autorização
+
+As únicas rotas públicas são `GET /health`, `POST /auth/login` e `POST /auth/refresh`. Todas as demais exigem `Authorization: Bearer <accessToken>`.
+
+O access token é um JWT de curta duração. O refresh token é enviado no cookie `HttpOnly`, `SameSite=Strict`, restrito ao caminho `/auth/refresh`. Logout invalida a sessão atual e revoga o JWT atual em memória; logout global invalida todas as sessões do usuário por versão de sessão.
+
+O filtro de segurança também rejeita token expirado, revogado ou inválido, sessão inativa, usuário inexistente, conta bloqueada ou desabilitada e token emitido para uma versão de sessão antiga.
+
+Permissões disponíveis:
+
+* `USER_READ`
+* `USER_WRITE`
+* `USER_SELF_WRITE`
+* `USER_DELETE`
+* `USER_SELF_DELETE`
+* `INVENTORY_READ`
+* `INVENTORY_WRITE`
+
+Atualmente `POST /users` exige `USER_WRITE`. As demais rotas protegidas exigem autenticação válida; ainda não há checagem granular de permissão para fornecedores, produtos e estoque.
+
+### Fluxo de login
+
+```http
+POST /auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@local.test",
+  "password": "change-me-before-production"
+}
 ```
 
-Em falhas, `success` é `false`, `data` é `null` e `errors` contém itens `{ "code", "field", "message" }`. Status: 400 para requisição inválida, 404 para não encontrado, 409 para conflito, 422 para validação e 500 para falhas inesperadas.
+Em sucesso, a resposta contém o access token e também define o cookie de refresh token.
 
-## Especificação dos casos de uso
+```json
+{
+  "success": true,
+  "data": {
+    "accessToken": "<jwt>",
+    "tokenType": "Bearer",
+    "expiresIn": 600
+  },
+  "errors": []
+}
+```
 
-### Criar usuário — `CreateUserUseCase`
+Senhas devem ter entre 8 e 128 caracteres e não podem estar na lista de senhas comuns bloqueadas. Tentativas de login são limitadas por e-mail conforme as propriedades de login.
 
-**Acesso:** `POST /users`.
+## API HTTP
 
-**Entrada:** `name` é o nome (3 a 150 caracteres); `email` é o e-mail único do usuário; `permissions` é uma lista opcional de permissões. Nome é removido de espaços externos; e-mail é removido de espaços e normalizado para minúsculas. Quando omitida, a lista de permissões inicia vazia.
+| Método e rota | Autenticação | Descrição |
+| --- | --- | --- |
+| `GET /health` | Pública | Retorna status, nome, versão e timestamp da aplicação. |
+| `POST /auth/login` | Pública | Autentica por e-mail e senha, cria sessão e retorna access token. |
+| `POST /auth/refresh` | Pública, cookie | Renova access token e rotaciona o refresh token. |
+| `POST /auth/logout` | Bearer | Encerra a sessão atual e limpa o cookie de refresh token. |
+| `POST /auth/logout/all` | Bearer | Encerra todas as sessões do usuário atual. |
+| `POST /users` | Bearer, `USER_WRITE` | Cria usuário. |
+| `GET /users/{id}` | Bearer | Consulta usuário por UUID. |
+| `POST /suppliers` | Bearer | Cria fornecedor. |
+| `POST /products` | Bearer | Cria produto. |
+| `POST /inventory/entries` | Bearer | Registra entrada de estoque. |
+| `POST /inventory/exits` | Bearer | Registra saída de estoque. |
 
-**Saída de sucesso (201):** `id` UUID, `name`, `email`, `active: true`, `permissions` e `createdAt` em ISO-8601.
+### Contratos de criação e movimentação
 
-**Caminho padrão:** valida os dados, verifica se o e-mail já existe, cria o usuário ativo e o persiste.
+| Rota | Corpo da requisição | Regras principais |
+| --- | --- | --- |
+| `POST /users` | `name`, `email`, `password`, `permissions` opcional | Nome de 3 a 150 caracteres; e-mail único; senha válida; permissões são valores da enumeração listada acima. |
+| `POST /suppliers` | `name`, `taxId`, `email` | Documento com 11 ou 14 dígitos, documento e e-mail únicos. |
+| `POST /products` | `supplierId`, `sku`, `name`, `description`, `price` | Fornecedor deve existir; SKU único, em maiúsculas, até 50 caracteres; preço positivo com até duas casas decimais. |
+| `POST /inventory/entries` | `productId`, `userId`, `quantity`, `reason` | Produto e usuário devem existir; quantidade positiva. |
+| `POST /inventory/exits` | `productId`, `userId`, `quantity`, `reason` | Mesmas regras da entrada e saldo suficiente. |
 
-**Caminhos alternativos:** nome ausente, curto ou longo; e-mail ausente, longo ou inválido retornam 422 (`USER_*`). E-mail já cadastrado retorna 409 `USER_EMAIL_ALREADY_EXISTS` no campo `email`.
+Produtos, fornecedores e usuários são normalizados antes da validação. Por exemplo, e-mails são convertidos para minúsculas, documentos mantêm apenas dígitos e SKU é convertido para maiúsculas.
 
-### Consultar usuário por ID — `GetUserByIdUseCase`
+Movimentações de estoque usam transação e bloqueio de saldo. Uma saída sem estoque suficiente retorna `INVENTORY_INSUFFICIENT_STOCK` e não altera o banco.
 
-**Acesso:** `GET /users/{id}`.
+Os casos de uso `FindProductUseCase` e `GetSupplierUseCase` possuem implementação interna, mas ainda não têm rota HTTP pública.
 
-**Entrada:** `id` é um UUID no path.
+## Respostas e erros
 
-**Saída de sucesso (200):** `id`, `name`, `email`, `active`, `permissions` e `createdAt`.
+Todas as respostas de negócio seguem o mesmo envelope:
 
-**Caminho padrão:** procura o usuário pelo identificador e devolve seu estado atual.
+```json
+{
+  "success": true,
+  "data": {},
+  "errors": []
+}
+```
 
-**Caminhos alternativos:** UUID malformado retorna 400 `USER_ID_INVALID`; ID nulo no caso de uso retorna 422 `USER_ID_REQUIRED`; usuário inexistente retorna 404 `USER_NOT_FOUND`.
+Em falha, `success` é `false`, `data` é `null` e `errors` contém itens com `code`, `field` e `message`.
 
-### Permissões iniciais de usuário
+| Status | Situação |
+| --- | --- |
+| 200 | Operação concluída ou autenticação concluída. |
+| 201 | Recurso ou movimentação criado. |
+| 400 | Corpo JSON ou parâmetro de rota inválido. |
+| 401 | Credencial, token ou sessão inválidos. |
+| 403 | Usuário autenticado sem permissão necessária. |
+| 404 | Recurso ou rota não encontrado. |
+| 409 | Conflito de unicidade. |
+| 422 | Violação de validação ou regra de negócio esperada. |
+| 500 | Falha inesperada. |
 
-As permissões são valores de domínio persistidos por usuário e retornados pela API. Elas ainda **não** ativam autenticação, autorização de endpoints, controle de sessão ou qualquer decisão de segurança.
+## Estrutura do código
 
-- `USER_READ` — consultar/listar outros usuários.
-- `USER_WRITE` — criar ou alterar outros usuários.
-- `USER_SELF_WRITE` — criar ou alterar o próprio usuário.
-- `USER_DELETE` — excluir outros usuários.
-- `USER_SELF_DELETE` — excluir o próprio usuário.
-- `INVENTORY_READ` — consultar o estoque.
-- `INVENTORY_WRITE` — criar ou alterar movimentações de estoque.
+```text
+src/main/java/com/playground/vacation/
+├── Main.java                     composição explícita e shutdown
+├── bootstrap/                    HTTP, banco, Flyway, rotas e segurança
+├── shared/                       contratos e serviços reutilizáveis
+└── core/
+    └── <módulo>/
+        ├── domain/               modelo e validações de domínio
+        ├── application/port/in/  casos de uso e contratos de entrada
+        ├── application/port/out/ dependências da aplicação
+        ├── application/service/  implementação dos casos de uso
+        └── adapter/              HTTP e Jdbi
+```
 
-### Criar fornecedor — `CreateSupplierUseCase`
+## Testes
 
-**Acesso:** `POST /suppliers`.
+```bash
+mvn test
+```
 
-**Entrada:** `name` (obrigatório, até 150 caracteres), `taxId` (CPF/CNPJ com 11 ou 14 dígitos) e `email`. O documento mantém somente dígitos; nome tem espaços normalizados; e-mail é convertido para minúsculas.
-
-**Saída de sucesso (201):** `id`, `name`, `taxId`, `email`, `active: true` e `createdAt`.
-
-**Caminho padrão:** valida e normaliza o fornecedor, assegura unicidade de documento e e-mail e grava o cadastro.
-
-**Caminhos alternativos:** campos obrigatórios/formatos inválidos retornam 422 (`SUPPLIER_*`); documento repetido retorna 409 `SUPPLIER_TAX_ID_ALREADY_EXISTS`; e-mail repetido retorna 409 `SUPPLIER_EMAIL_ALREADY_EXISTS`.
-
-### Criar produto — `CreateProductUseCase`
-
-**Acesso:** `POST /products`.
-
-**Entrada:** `supplierId` UUID obrigatório; `sku` único, até 50 caracteres, composto por letras maiúsculas, números, `.`, `_` ou `-`; `name` obrigatório até 150; `description` até 500; `price` positivo com no máximo duas casas decimais. SKU vira maiúsculo e textos têm espaços normalizados.
-
-**Saída de sucesso (201):** `id`, `supplierId`, `sku`, `name`, `description`, `price`, `active: true` e `createdAt`.
-
-**Caminho padrão:** valida os dados, confirma que o fornecedor existe, assegura SKU único e persiste o produto.
-
-**Caminhos alternativos:** validações de campo retornam 422 (`PRODUCT_*`); fornecedor inexistente retorna 404 `PRODUCT_SUPPLIER_NOT_FOUND`; SKU repetido retorna 409 `PRODUCT_SKU_ALREADY_EXISTS`.
-
-### Registrar entrada de estoque — `RegisterStockEntryUseCase`
-
-**Acesso:** `POST /inventory/entries`.
-
-**Entrada:** `productId` e `userId` UUIDs obrigatórios; `quantity` inteiro positivo; `reason` obrigatório, até 250 caracteres, com espaços normalizados.
-
-**Saída de sucesso (201):** `movementId`, `productId`, `userId`, `quantityAdded`, `currentQuantity` e `createdAt`.
-
-**Caminho padrão:** valida produto e usuário, bloqueia o saldo do produto na transação, cria movimento `ENTRY`, cria ou atualiza o saldo e confirma ambas as gravações atomicamente.
-
-**Caminhos alternativos:** campos inválidos retornam 422 (`INVENTORY_*`); produto ou usuário inexistente retornam 404 (`INVENTORY_PRODUCT_NOT_FOUND` ou `INVENTORY_USER_NOT_FOUND`). Nenhum movimento ou saldo é gravado em falha.
-
-### Registrar saída de estoque — `RegisterStockExitUseCase`
-
-**Acesso:** `POST /inventory/exits`.
-
-**Entrada:** os mesmos campos da entrada: `productId`, `userId`, `quantity` e `reason`.
-
-**Saída de sucesso (201):** `movementId`, `productId`, `userId`, `quantityRemoved`, `currentQuantity` e `createdAt`.
-
-**Caminho padrão:** valida produto, usuário e dados da movimentação; bloqueia o saldo na transação; grava movimento `EXIT` e reduz o saldo.
-
-**Caminhos alternativos:** validações e recursos inexistentes seguem os mesmos códigos da entrada. Saldo inexistente ou inferior à quantidade solicitada retorna 422 `INVENTORY_INSUFFICIENT_STOCK`; o banco não é alterado.
-
-### Casos de uso internos ainda não publicados por HTTP
-
-`FindProductUseCase` consulta produtos por ID ou por trecho do nome. `GetSupplierUseCase` consulta fornecedores por ID ou documento fiscal. Ambos possuem implementação e testes unitários, mas não estão conectados ao `Main` nem têm rotas HTTP registradas; portanto, não fazem parte da API pública atual.
-
-## Operação técnica
-
-`GET /health` responde 200 com `status: "UP"`, nome, versão e timestamp da aplicação. Corpo JSON inválido retorna 400; rota inexistente retorna 404; falhas inesperadas retornam 500, sempre no envelope padrão.
-
-## Estrutura
-
-Cada módulo segue `core/<module>/domain`, `application/port/in`, `application/port/out`, `application/service` e `adapter/in|out`. `Main` faz a composição explícita; o domínio não depende de Javalin, Jdbi ou SQL.
+A suíte cobre domínio, serviços e integrações verticais HTTP, Jdbi, Flyway e H2, incluindo autenticação, renovação de token, logout, criação de usuários e movimentações de estoque.
