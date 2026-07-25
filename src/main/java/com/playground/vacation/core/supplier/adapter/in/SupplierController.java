@@ -7,6 +7,7 @@ import com.playground.vacation.core.supplier.application.port.in.CreateSupplierU
 import com.playground.vacation.core.supplier.application.port.in.CreateSupplierUseCase.CreateSupplierInput;
 import com.playground.vacation.shared.adapter.in.http.ApiResponse;
 import com.playground.vacation.shared.application.result.ResultType;
+import com.playground.vacation.shared.adapter.in.http.RequestActor;
 
 import io.javalin.http.Context;
 
@@ -29,7 +30,8 @@ public final class SupplierController {
     var input = new CreateSupplierInput(
         request.name(),
         request.taxId(),
-        request.email());
+        request.email(),
+        RequestActor.required(context));
 
     var result = createSupplierUseCase.execute(input);
 
