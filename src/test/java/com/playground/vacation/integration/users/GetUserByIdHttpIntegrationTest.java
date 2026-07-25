@@ -24,6 +24,7 @@ import com.playground.vacation.core.users.adapter.in.UserRoutes;
 import com.playground.vacation.core.users.adapter.out.JdbiUserRepository;
 import com.playground.vacation.core.users.application.service.CreateUserService;
 import com.playground.vacation.core.users.application.service.GetUserByIdService;
+import com.playground.vacation.shared.security.Argon2PasswordHasher;
 
 import io.javalin.Javalin;
 
@@ -39,7 +40,9 @@ class GetUserByIdHttpIntegrationTest {
     database = DatabaseFactory.create(ApplicationProperties.load());
     var repository = new JdbiUserRepository(database.jdbi());
     app = Javalin.create(config -> UserRoutes.register(config.routes,
-        new UserController(new CreateUserService(repository), new GetUserByIdService(repository))));
+        new UserController(
+            new CreateUserService(repository, new Argon2PasswordHasher()),
+            new GetUserByIdService(repository))));
     app.start(0);
     httpClient = HttpClient.newHttpClient();
     objectMapper = new ObjectMapper();
@@ -47,15 +50,17 @@ class GetUserByIdHttpIntegrationTest {
 
   @AfterEach
   void tearDown() {
-    if (app != null) app.stop();
-    if (database != null) database.close();
+    if (app != null)
+      app.stop();
+    if (database != null)
+      database.close();
   }
 
   @Test
   void shouldFindPersistedUserById() throws Exception {
     var email = "get-%s@example.com".formatted(UUID.randomUUID());
     var createResponse = post("""
-        { "name": "John Doe", "email": "%s" }
+        { "name": "John Doe", "email": "%s", "password": "ValidPass1!" }
         """.formatted(email));
     assertEquals(201, createResponse.statusCode());
     var id = objectMapper.readTree(createResponse.body()).at("/data/id").asText();

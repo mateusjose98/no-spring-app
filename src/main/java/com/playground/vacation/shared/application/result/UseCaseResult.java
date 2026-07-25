@@ -43,6 +43,16 @@ public final class UseCaseResult<T> {
     return failure(ResultType.NOT_FOUND, List.of(error));
   }
 
+  public static <T> UseCaseResult<T> unauthorized(
+      ValidationError error) {
+    return failure(ResultType.UNAUTHORIZED, List.of(error));
+  }
+
+  public static <T> UseCaseResult<T> forbidden(
+      ValidationError error) {
+    return failure(ResultType.FORBIDDEN, List.of(error));
+  }
+
   public static <T> UseCaseResult<T> failure(
       ResultType type,
       List<ValidationError> errors) {

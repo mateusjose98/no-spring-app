@@ -12,6 +12,7 @@ import com.playground.vacation.core.users.application.port.in.GetUserByIdUseCase
 import com.playground.vacation.shared.adapter.in.http.ApiResponse;
 import com.playground.vacation.shared.application.result.ResultType;
 import com.playground.vacation.shared.domain.validation.ValidationError;
+import com.playground.vacation.shared.security.JwtTokenService;
 
 import io.javalin.http.Context;
 
@@ -70,13 +71,19 @@ public final class UserController {
   }
 
   public void create(Context context) {
-    var request = context.bodyAsClass(
-        CreateUserRequest.class);
+    var principal = (JwtTokenService.Principal) context.attribute("principal");
+    var callerId = principal != null ? principal.userId() : null;
+
+    var request = context.bodyAsClass(CreateUserRequest.class);
 
     var input = new CreateUserInput(
         request.name(),
         request.email(),
-        request.permissions());
+        request.password(),
+        request.permissions() != null
+            ? request.permissions()
+            : java.util.Set.of(),
+        callerId);
 
     var result = createUserUseCase.execute(input);
 
@@ -98,6 +105,8 @@ public final class UserController {
       case VALIDATION_ERROR -> 422;
       case CONFLICT -> 409;
       case NOT_FOUND -> 404;
+      case UNAUTHORIZED -> 401;
+      case FORBIDDEN -> 403;
       case SUCCESS -> 200;
     };
   }

@@ -4,5 +4,7 @@ public enum ResultType {
   SUCCESS,
   VALIDATION_ERROR,
   CONFLICT,
-  NOT_FOUND
+  NOT_FOUND,
+  UNAUTHORIZED,
+  FORBIDDEN
 }

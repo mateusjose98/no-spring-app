@@ -37,8 +37,9 @@ public final class InventoryController {
   public void registerExit(Context context) {
     var request = context.bodyAsClass(RegisterStockExitRequest.class);
     var result = Objects.requireNonNull(registerStockExitUseCase,
-        "Register stock exit use case is required").execute(new RegisterStockExitInput(
-            request.productId(), request.userId(), request.quantity(), request.reason()));
+        "Register stock exit use case is required").execute(
+            new RegisterStockExitInput(
+                request.productId(), request.userId(), request.quantity(), request.reason()));
     if (result.isSuccess()) {
       context.status(201);
       context.json(ApiResponse.success(result.requiredData()));
@@ -84,6 +85,8 @@ public final class InventoryController {
       case VALIDATION_ERROR -> 422;
       case CONFLICT -> 409;
       case NOT_FOUND -> 404;
+      case UNAUTHORIZED -> 401;
+      case FORBIDDEN -> 403;
       case SUCCESS -> 200;
     };
   }

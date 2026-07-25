@@ -38,6 +38,7 @@ import com.playground.vacation.core.users.adapter.in.UserRoutes;
 import com.playground.vacation.core.users.adapter.out.JdbiUserRepository;
 import com.playground.vacation.core.users.application.service.CreateUserService;
 import com.playground.vacation.core.users.application.service.GetUserByIdService;
+import com.playground.vacation.shared.security.Argon2PasswordHasher;
 
 import io.javalin.Javalin;
 
@@ -57,8 +58,10 @@ class RegisterStockExitIntegrationTest {
     var inventoryUnitOfWork = new JdbiInventoryUnitOfWork(database.jdbi());
     app = Javalin.create(config -> {
       SupplierRoutes.register(config.routes, new SupplierController(new CreateSupplierService(supplierRepository)));
-      UserRoutes.register(config.routes, new UserController(new CreateUserService(userRepository), new GetUserByIdService(userRepository)));
-      ProductRoutes.register(config.routes, new ProductController(new CreateProductService(productRepository, supplierRepository)));
+      UserRoutes.register(config.routes, new UserController(
+          new CreateUserService(userRepository, new Argon2PasswordHasher()), new GetUserByIdService(userRepository)));
+      ProductRoutes.register(config.routes,
+          new ProductController(new CreateProductService(productRepository, supplierRepository)));
       InventoryRoutes.register(config.routes, new InventoryController(
           new RegisterStockEntryService(inventoryUnitOfWork), new RegisterStockExitService(inventoryUnitOfWork)));
     });
@@ -69,8 +72,10 @@ class RegisterStockExitIntegrationTest {
 
   @AfterEach
   void tearDown() {
-    if (app != null) app.stop();
-    if (database != null) database.close();
+    if (app != null)
+      app.stop();
+    if (database != null)
+      database.close();
   }
 
   @Test
@@ -140,7 +145,7 @@ class RegisterStockExitIntegrationTest {
 
   private UUID createUser() throws Exception {
     var response = post("/users", """
-        { "name": "Inventory User", "email": "user-%s@example.com" }
+        { "name": "Inventory User", "email": "user-%s@example.com", "password": "Inventory123!" }
         """.formatted(UUID.randomUUID()));
     assertEquals(201, response.statusCode(), response.body());
     return UUID.fromString(objectMapper.readTree(response.body()).at("/data/id").asText());

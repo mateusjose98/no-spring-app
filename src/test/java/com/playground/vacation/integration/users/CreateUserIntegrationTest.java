@@ -27,6 +27,7 @@ import com.playground.vacation.core.users.adapter.out.JdbiUserRepository;
 import com.playground.vacation.core.users.application.service.CreateUserService;
 import com.playground.vacation.core.users.application.service.GetUserByIdService;
 import com.playground.vacation.core.users.domain.model.UserPermission;
+import com.playground.vacation.shared.security.Argon2PasswordHasher;
 
 import io.javalin.Javalin;
 
@@ -47,7 +48,7 @@ public class CreateUserIntegrationTest {
                                 database.jdbi());
 
                 var createUserService = new CreateUserService(
-                                userRepository);
+                                userRepository, new Argon2PasswordHasher());
 
                 var userController = new UserController(
                                 createUserService, Mockito.mock(GetUserByIdService.class));
@@ -246,7 +247,8 @@ public class CreateUserIntegrationTest {
                 var body = """
                                 {
                                   "name": "%s",
-                                  "email": "%s"
+                                  "email": "%s",
+                                  "password": "ValidPass1!"
                                 }
                                 """.formatted(name, email);
 
@@ -273,12 +275,13 @@ public class CreateUserIntegrationTest {
                                 {
                                   "name": "%s",
                                   "email": "%s",
+                                  "password": "ValidPass1!",
                                   "permissions": %s
                                 }
                                 """.formatted(
-                                                name,
-                                                email,
-                                                objectMapper.writeValueAsString(permissions));
+                                name,
+                                email,
+                                objectMapper.writeValueAsString(permissions));
 
                 var request = HttpRequest.newBuilder()
                                 .uri(URI.create(

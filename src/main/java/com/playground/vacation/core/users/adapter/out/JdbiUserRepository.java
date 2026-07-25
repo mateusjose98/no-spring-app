@@ -14,6 +14,7 @@ import org.jdbi.v3.core.statement.StatementContext;
 
 import com.playground.vacation.core.users.application.port.out.UserRepository;
 import com.playground.vacation.core.users.domain.model.User;
+import com.playground.vacation.core.users.domain.model.UserAccountStatus;
 import com.playground.vacation.core.users.domain.model.UserPermission;
 
 public final class JdbiUserRepository implements UserRepository {
@@ -32,27 +33,29 @@ public final class JdbiUserRepository implements UserRepository {
 
     jdbi.inTransaction(handle -> {
       var insertedRows = handle.createUpdate("""
-        INSERT INTO users (
-            id,
-            name,
-            email,
-            active,
-            created_at
-        )
-        VALUES (
-            :id,
-            :name,
-            :email,
-            :active,
-            :createdAt
-        )
-        """)
-        .bind("id", user.id())
-        .bind("name", user.name())
-        .bind("email", user.email())
-        .bind("active", user.active())
-        .bind("createdAt", user.createdAt())
-        .execute();
+          INSERT INTO users (
+              id, name, email, active,
+              account_status, password_hash,
+              last_password_changed_at, session_version,
+              created_at
+          )
+          VALUES (
+              :id, :name, :email, :active,
+              :accountStatus, :passwordHash,
+              :lastPasswordChangedAt, :sessionVersion,
+              :createdAt
+          )
+          """)
+          .bind("id", user.id())
+          .bind("name", user.name())
+          .bind("email", user.email())
+          .bind("active", user.active())
+          .bind("accountStatus", user.accountStatus().name())
+          .bind("passwordHash", user.passwordHash().orElse(null))
+          .bind("lastPasswordChangedAt", user.lastPasswordChangedAt().orElse(null))
+          .bind("sessionVersion", user.sessionVersion())
+          .bind("createdAt", user.createdAt())
+          .execute();
 
       if (insertedRows != 1) {
         throw new IllegalStateException(
@@ -100,6 +103,10 @@ public final class JdbiUserRepository implements UserRepository {
             name,
             email,
             active,
+            account_status,
+            password_hash,
+            last_password_changed_at,
+            session_version,
             created_at
         FROM users
         WHERE %s = :value
@@ -129,9 +136,12 @@ public final class JdbiUserRepository implements UserRepository {
         user.id(),
         user.name(),
         user.email(),
-        user.active(),
+        user.accountStatus(),
         permissions,
-        user.createdAt());
+        user.createdAt(),
+        user.passwordHash().orElse(null),
+        user.lastPasswordChangedAt().orElse(null),
+        user.sessionVersion());
   }
 
   private static final class UserRowMapper
@@ -143,15 +153,29 @@ public final class JdbiUserRepository implements UserRepository {
         StatementContext context)
         throws SQLException {
 
+      UserAccountStatus accountStatus;
+      var rawStatus = resultSet.getString("account_status");
+      if (rawStatus != null) {
+        accountStatus = UserAccountStatus.valueOf(rawStatus);
+      } else {
+        accountStatus = resultSet.getBoolean("active")
+            ? UserAccountStatus.ACTIVE
+            : UserAccountStatus.DISABLED;
+      }
+
+      var lastChangedCol = resultSet.getObject(
+          "last_password_changed_at", OffsetDateTime.class);
+
       return User.restore(
           resultSet.getObject("id", UUID.class),
           resultSet.getString("name"),
           resultSet.getString("email"),
-          resultSet.getBoolean("active"),
-          resultSet.getObject(
-              "created_at",
-              OffsetDateTime.class)
-              .toInstant());
+          accountStatus,
+          java.util.Set.of(), // permissions loaded separately
+          resultSet.getObject("created_at", OffsetDateTime.class).toInstant(),
+          resultSet.getString("password_hash"),
+          lastChangedCol != null ? lastChangedCol.toInstant() : null,
+          resultSet.getInt("session_version"));
     }
   }
 }
