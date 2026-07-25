@@ -28,6 +28,7 @@ public final class InventoryController {
 
     var input = new RegisterStockEntryInput(
         request.productId(),
+        request.userId(),
         request.quantity(),
         request.reason());
 

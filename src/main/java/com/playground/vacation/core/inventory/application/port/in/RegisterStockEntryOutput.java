@@ -8,6 +8,7 @@ import com.playground.vacation.core.inventory.domain.model.InventoryMovement;
 public record RegisterStockEntryOutput(
     UUID movementId,
     UUID productId,
+    UUID userId,
     long quantityAdded,
     long currentQuantity,
     Instant createdAt) {
@@ -19,6 +20,7 @@ public record RegisterStockEntryOutput(
     return new RegisterStockEntryOutput(
         movement.id(),
         movement.productId(),
+        movement.userId(),
         movement.quantity(),
         currentQuantity,
         movement.createdAt());

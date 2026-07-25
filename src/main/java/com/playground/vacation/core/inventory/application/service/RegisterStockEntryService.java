@@ -41,6 +41,7 @@ public final class RegisterStockEntryService
 
     var optionalMovement = InventoryMovement.createEntry(
         input.productId(),
+        input.userId(),
         input.quantity(),
         input.reason(),
         notification);
@@ -63,6 +64,16 @@ public final class RegisterStockEntryService
                 "INVENTORY_PRODUCT_NOT_FOUND",
                 "productId",
                 "Inventory product was not found"));
+      }
+
+      if (!transaction.userExists(
+          movement.userId())) {
+
+        return UseCaseResult.notFound(
+            ValidationError.field(
+                "INVENTORY_USER_NOT_FOUND",
+                "userId",
+                "Inventory user was not found"));
       }
 
       var existingBalance = transaction.findBalanceForUpdate(

@@ -15,6 +15,7 @@ public final class InventoryMovement {
 
   private final UUID id;
   private final UUID productId;
+  private final UUID userId;
   private final InventoryMovementType type;
   private final long quantity;
   private final String reason;
@@ -23,6 +24,7 @@ public final class InventoryMovement {
   private InventoryMovement(
       UUID id,
       UUID productId,
+      UUID userId,
       InventoryMovementType type,
       long quantity,
       String reason,
@@ -30,6 +32,7 @@ public final class InventoryMovement {
 
     this.id = Objects.requireNonNull(id);
     this.productId = Objects.requireNonNull(productId);
+    this.userId = Objects.requireNonNull(userId);
     this.type = Objects.requireNonNull(type);
     this.quantity = quantity;
     this.reason = Objects.requireNonNull(reason);
@@ -38,6 +41,7 @@ public final class InventoryMovement {
 
   public static Optional<InventoryMovement> createEntry(
       UUID productId,
+      UUID userId,
       long quantity,
       String reason,
       ValidationNotification notification) {
@@ -50,6 +54,7 @@ public final class InventoryMovement {
 
     validate(
         productId,
+        userId,
         quantity,
         normalizedReason,
         notification);
@@ -62,6 +67,7 @@ public final class InventoryMovement {
         new InventoryMovement(
             UUID.randomUUID(),
             productId,
+            userId,
             InventoryMovementType.ENTRY,
             quantity,
             normalizedReason,
@@ -71,6 +77,7 @@ public final class InventoryMovement {
   public static InventoryMovement restore(
       UUID id,
       UUID productId,
+      UUID userId,
       InventoryMovementType type,
       long quantity,
       String reason,
@@ -79,6 +86,7 @@ public final class InventoryMovement {
     return new InventoryMovement(
         id,
         productId,
+        userId,
         type,
         quantity,
         reason,
@@ -87,6 +95,7 @@ public final class InventoryMovement {
 
   private static void validate(
       UUID productId,
+      UUID userId,
       long quantity,
       String reason,
       ValidationNotification notification) {
@@ -97,6 +106,14 @@ public final class InventoryMovement {
               "INVENTORY_PRODUCT_ID_REQUIRED",
               "productId",
               "Inventory product id is required"));
+    }
+
+    if (userId == null) {
+      notification.add(
+          ValidationError.field(
+              "INVENTORY_USER_ID_REQUIRED",
+              "userId",
+              "Inventory user id is required"));
     }
 
     if (quantity <= 0) {
@@ -138,6 +155,10 @@ public final class InventoryMovement {
 
   public UUID productId() {
     return productId;
+  }
+
+  public UUID userId() {
+    return userId;
   }
 
   public InventoryMovementType type() {

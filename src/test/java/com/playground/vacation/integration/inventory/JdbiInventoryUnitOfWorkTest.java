@@ -46,14 +46,17 @@ class JdbiInventoryUnitOfWorkTest {
   void shouldRollbackMovementWhenBalancePersistenceFails() {
     var supplierId = UUID.randomUUID();
     var productId = UUID.randomUUID();
+    var userId = UUID.randomUUID();
 
     insertSupplier(supplierId);
     insertProduct(productId, supplierId);
+    insertUser(userId);
 
     var notification = new ValidationNotification();
 
     var movement = InventoryMovement.createEntry(
         productId,
+        userId,
         10,
         "Initial stock",
         notification)
@@ -173,6 +176,37 @@ class JdbiInventoryUnitOfWorkTest {
         .bind(
             "price",
             new BigDecimal("100.00"))
+        .bind("active", true)
+        .bind(
+            "createdAt",
+            Instant.now()
+                .truncatedTo(ChronoUnit.MICROS))
+        .execute());
+  }
+
+  private void insertUser(UUID userId) {
+    database.jdbi().useHandle(handle -> handle.createUpdate("""
+        INSERT INTO users (
+            id,
+            name,
+            email,
+            active,
+            created_at
+        )
+        VALUES (
+            :id,
+            :name,
+            :email,
+            :active,
+            :createdAt
+        )
+        """)
+        .bind("id", userId)
+        .bind("name", "Rollback User")
+        .bind(
+            "email",
+            "rollback-user-%s@example.com"
+                .formatted(UUID.randomUUID()))
         .bind("active", true)
         .bind(
             "createdAt",

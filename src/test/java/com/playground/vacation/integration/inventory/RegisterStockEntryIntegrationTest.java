@@ -32,6 +32,11 @@ import com.playground.vacation.core.supplier.adapter.in.SupplierController;
 import com.playground.vacation.core.supplier.adapter.in.SupplierRoutes;
 import com.playground.vacation.core.supplier.adapter.out.JdbiSupplierRepository;
 import com.playground.vacation.core.supplier.application.service.CreateSupplierService;
+import com.playground.vacation.core.users.adapter.in.UserController;
+import com.playground.vacation.core.users.adapter.in.UserRoutes;
+import com.playground.vacation.core.users.adapter.out.JdbiUserRepository;
+import com.playground.vacation.core.users.application.service.CreateUserService;
+import com.playground.vacation.core.users.application.service.GetUserByIdService;
 
 import io.javalin.Javalin;
 
@@ -54,6 +59,12 @@ class RegisterStockEntryIntegrationTest {
 
     var supplierController = new SupplierController(createSupplierService);
 
+    var userRepository = new JdbiUserRepository(database.jdbi());
+
+    var userController = new UserController(
+        new CreateUserService(userRepository),
+        new GetUserByIdService(userRepository));
+
     var productRepository = new JdbiProductRepository(database.jdbi());
 
     var createProductService = new CreateProductService(
@@ -74,6 +85,10 @@ class RegisterStockEntryIntegrationTest {
       SupplierRoutes.register(
           config.routes,
           supplierController);
+
+      UserRoutes.register(
+          config.routes,
+          userController);
 
       ProductRoutes.register(
           config.routes,
@@ -107,9 +122,11 @@ class RegisterStockEntryIntegrationTest {
 
     var supplierId = createSupplier();
     var productId = createProduct(supplierId);
+    var userId = createUser();
 
     var firstEntryResponse = registerStockEntry(
         productId,
+        userId,
         10,
         "Initial stock");
 
@@ -129,6 +146,10 @@ class RegisterStockEntryIntegrationTest {
     assertEquals(
         productId.toString(),
         firstEntryBody.at("/data/productId").asText());
+
+    assertEquals(
+        userId.toString(),
+        firstEntryBody.at("/data/userId").asText());
 
     assertEquals(
         10,
@@ -157,8 +178,14 @@ class RegisterStockEntryIntegrationTest {
         findMovementQuantity(
             UUID.fromString(firstMovementId)));
 
+    assertEquals(
+        userId,
+        findMovementUserId(
+            UUID.fromString(firstMovementId)));
+
     var secondEntryResponse = registerStockEntry(
         productId,
+        userId,
         5,
         "Stock replenishment");
 
@@ -194,6 +221,7 @@ class RegisterStockEntryIntegrationTest {
 
     var response = registerStockEntry(
         productId,
+        UUID.randomUUID(),
         10,
         "Initial stock");
 
@@ -232,6 +260,7 @@ class RegisterStockEntryIntegrationTest {
 
     var response = registerStockEntry(
         null,
+        null,
         0,
         "");
 
@@ -249,7 +278,7 @@ class RegisterStockEntryIntegrationTest {
         body.get("data").isNull());
 
     assertEquals(
-        3,
+        4,
         body.get("errors").size());
 
     assertEquals(
@@ -258,11 +287,44 @@ class RegisterStockEntryIntegrationTest {
 
     assertEquals(
         "INVENTORY_QUANTITY_INVALID",
-        body.at("/errors/1/code").asText());
+        body.at("/errors/2/code").asText());
 
     assertEquals(
         "INVENTORY_REASON_REQUIRED",
-        body.at("/errors/2/code").asText());
+        body.at("/errors/3/code").asText());
+
+    assertEquals(
+        "INVENTORY_USER_ID_REQUIRED",
+        body.at("/errors/1/code").asText());
+  }
+
+  @Test
+  void shouldReturnNotFoundWhenUserDoesNotExist()
+      throws Exception {
+
+    var supplierId = createSupplier();
+    var productId = createProduct(supplierId);
+
+    var response = registerStockEntry(
+        productId,
+        UUID.randomUUID(),
+        10,
+        "Initial stock");
+
+    assertEquals(404, response.statusCode());
+
+    JsonNode body = objectMapper.readTree(response.body());
+
+    assertEquals(
+        "INVENTORY_USER_NOT_FOUND",
+        body.at("/errors/0/code").asText());
+
+    assertEquals(
+        "userId",
+        body.at("/errors/0/field").asText());
+
+    assertEquals(0, countMovements(productId));
+    assertTrue(balanceDoesNotExist(productId));
   }
 
   private UUID createSupplier() throws Exception {
@@ -340,8 +402,30 @@ class RegisterStockEntryIntegrationTest {
         responseBody.at("/data/id").asText());
   }
 
+  private UUID createUser() throws Exception {
+    var email = "inventory-user-%s@example.com".formatted(
+        UUID.randomUUID());
+
+    var body = """
+        {
+          "name": "Inventory User",
+          "email": "%s"
+        }
+        """.formatted(email);
+
+    var response = post("/users", body);
+
+    assertEquals(201, response.statusCode(), response.body());
+
+    JsonNode responseBody = objectMapper.readTree(response.body());
+
+    return UUID.fromString(
+        responseBody.at("/data/id").asText());
+  }
+
   private HttpResponse<String> registerStockEntry(
       UUID productId,
+      UUID userId,
       long quantity,
       String reason) throws Exception {
 
@@ -349,14 +433,20 @@ class RegisterStockEntryIntegrationTest {
         ? "null"
         : "\"%s\"".formatted(productId);
 
+    var userIdJson = userId == null
+        ? "null"
+        : "\"%s\"".formatted(userId);
+
     var body = """
         {
           "productId": %s,
+          "userId": %s,
           "quantity": %d,
           "reason": "%s"
         }
         """.formatted(
         productIdJson,
+        userIdJson,
         quantity,
         reason);
 
@@ -424,6 +514,17 @@ class RegisterStockEntryIntegrationTest {
         """)
         .bind("movementId", movementId)
         .mapTo(long.class)
+        .one());
+  }
+
+  private UUID findMovementUserId(UUID movementId) {
+    return database.jdbi().withHandle(handle -> handle.createQuery("""
+        SELECT user_id
+        FROM inventory_movements
+        WHERE id = :movementId
+        """)
+        .bind("movementId", movementId)
+        .mapTo(UUID.class)
         .one());
   }
 

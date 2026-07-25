@@ -11,6 +11,7 @@ public interface RegisterStockEntryUseCase {
 
   record RegisterStockEntryInput(
       UUID productId,
+      UUID userId,
       long quantity,
       String reason) {
   }

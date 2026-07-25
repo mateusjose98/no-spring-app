@@ -25,6 +25,10 @@ replay_pid*
 *.ipr
 out/
 
+# Hexagonal adapter outputs are Java source code, not IDE build output.
+!src/main/java/**/adapter/out/
+!src/main/java/**/adapter/out/*.java
+
 # VS Code
 .vscode/
 .project
