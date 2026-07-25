@@ -17,13 +17,16 @@ public final class JavalinFactory {
   }
 
   public static Javalin create(
-      ApplicationInfo applicationInfo,
       UserController userController,
       SupplierController supplierController,
       ProductController productController,
       InventoryController inventoryController,
       ApplicationProperties properties) {
     var jsonMapper = createJsonMapper();
+    var applicationName = properties.getRequired(
+        "application.name");
+    var applicationVersion = properties.getRequired(
+        "application.version");
 
     return Javalin.create(config -> {
       config.startup.showJavalinBanner = false;
@@ -33,7 +36,8 @@ public final class JavalinFactory {
           config.routes);
       Routes.register(
           config.routes,
-          applicationInfo,
+          applicationName,
+          applicationVersion,
           userController,
           supplierController,
           productController,

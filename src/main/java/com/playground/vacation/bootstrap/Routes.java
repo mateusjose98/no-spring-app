@@ -22,17 +22,24 @@ public final class Routes {
 
   public static void register(
       RoutesConfig routes,
-      ApplicationInfo applicationInfo,
+      String applicationName,
+      String applicationVersion,
       UserController userController,
       SupplierController supplierController,
       ProductController productController,
       InventoryController inventoryController) {
     Objects.requireNonNull(routes, "Routes are required");
     Objects.requireNonNull(
-        applicationInfo,
-        "Application info is required");
+        applicationName,
+        "Application name is required");
+    Objects.requireNonNull(
+        applicationVersion,
+        "Application version is required");
 
-    registerHealthRoute(routes, applicationInfo);
+    registerHealthRoute(
+        routes,
+        applicationName,
+        applicationVersion);
     UserRoutes.register(routes, userController);
     SupplierRoutes.register(routes, supplierController);
     ProductRoutes.register(routes, productController);
@@ -41,14 +48,15 @@ public final class Routes {
 
   private static void registerHealthRoute(
       RoutesConfig routes,
-      ApplicationInfo applicationInfo) {
+      String applicationName,
+      String applicationVersion) {
     routes.get(
         "/health",
         context -> context.json(
             new HealthResponse(
                 "UP",
-                applicationInfo.name(),
-                applicationInfo.version())));
+                applicationName,
+                applicationVersion)));
   }
 
   private record HealthResponse(
