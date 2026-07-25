@@ -12,6 +12,8 @@ import com.playground.vacation.core.users.application.port.out.UserSessionReposi
 import com.playground.vacation.core.users.domain.model.UserAccountStatus;
 import com.playground.vacation.core.users.domain.model.UserPermission;
 import com.playground.vacation.shared.adapter.in.http.ApiResponse;
+import com.playground.vacation.shared.adapter.in.http.RequestActor;
+import com.playground.vacation.shared.application.security.AuthenticatedActor;
 import com.playground.vacation.shared.domain.validation.ValidationError;
 import com.playground.vacation.shared.security.JwtTokenService;
 import com.playground.vacation.shared.security.RevokedTokenCache;
@@ -109,16 +111,11 @@ public final class SecurityFilter {
     }
 
     // Bind the authenticated principal (with permissions) to this request.
-    var principal = new AuthenticatedPrincipal(
+    var actor = new AuthenticatedActor(
         jwtPrincipal.userId(),
         jwtPrincipal.sessionId(),
-        jwtPrincipal.tokenId(),
-        jwtPrincipal.expiresAt(),
-        jwtPrincipal.sessionVersion(),
-        user.permissions());
-
-    ctx.attribute("principal", principal.toJwtPrincipal());
-    ctx.attribute("authenticatedPrincipal", principal);
+        user.permissions().stream().map(UserPermission::name).collect(java.util.stream.Collectors.toSet()));
+    RequestActor.set(ctx, actor);
   }
 
   private static void halt401(Context ctx, String code, String message) {
@@ -128,26 +125,4 @@ public final class SecurityFilter {
     ctx.skipRemainingHandlers();
   }
 
-  /**
-   * Enriched principal stored in the request context under
-   * {@code "authenticatedPrincipal"}.
-   */
-  public record AuthenticatedPrincipal(
-      java.util.UUID userId,
-      java.util.UUID sessionId,
-      java.util.UUID tokenId,
-      java.time.Instant expiresAt,
-      int sessionVersion,
-      Set<UserPermission> permissions) {
-
-    public boolean hasPermission(UserPermission permission) {
-      return permissions.contains(permission);
-    }
-
-    /** Returns the slim JWT-level principal for controllers that only need IDs. */
-    public JwtTokenService.Principal toJwtPrincipal() {
-      return new JwtTokenService.Principal(
-          userId, sessionId, tokenId, expiresAt, sessionVersion);
-    }
-  }
 }

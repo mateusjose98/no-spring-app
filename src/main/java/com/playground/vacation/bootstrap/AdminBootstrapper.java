@@ -10,6 +10,7 @@ import com.playground.vacation.core.users.application.port.in.CreateUserUseCase;
 import com.playground.vacation.core.users.application.port.in.CreateUserUseCase.CreateUserInput;
 import com.playground.vacation.core.users.application.port.out.UserRepository;
 import com.playground.vacation.core.users.domain.model.UserPermission;
+import com.playground.vacation.shared.application.security.SystemActor;
 
 /**
  * Provisions the first administrator account on startup if it does not already
@@ -55,7 +56,7 @@ public final class AdminBootstrapper {
         normalizedEmail,
         password,
         allPermissions,
-        null);
+        SystemActor.BOOTSTRAP);
 
     var result = createUserUseCase.execute(input);
 
