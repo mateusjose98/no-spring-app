@@ -65,6 +65,9 @@ class RefreshTokenServiceTest {
 
     when(sessionRepository.findByRefreshTokenHash(hash)).thenReturn(Optional.of(session));
     when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+    when(sessionRepository.rotateRefreshToken(anyString(), any(UserSession.class))).thenReturn(
+        new UserSessionRepository.RefreshTokenRotationResult(
+            UserSessionRepository.RefreshTokenRotationResult.Status.ROTATED, session));
 
     var result = service.execute(new RefreshInput(rawToken, "1.2.3.4", "Agent"));
 
@@ -72,8 +75,7 @@ class RefreshTokenServiceTest {
     assertNotNull(result.requiredData().accessToken());
     assertNotNull(result.requiredData().newRefreshToken());
 
-    verify(sessionRepository).revoke(session.id(), "ROTATED");
-    verify(sessionRepository).save(any(UserSession.class));
+    verify(sessionRepository).rotateRefreshToken(anyString(), any(UserSession.class));
   }
 
   @Test

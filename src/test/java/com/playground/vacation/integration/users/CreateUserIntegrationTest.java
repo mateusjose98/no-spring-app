@@ -53,9 +53,11 @@ public class CreateUserIntegrationTest {
                 var userController = new UserController(
                                 createUserService, Mockito.mock(GetUserByIdService.class));
 
-                app = Javalin.create(config -> UserRoutes.register(
-                                config.routes,
-                                userController));
+                app = Javalin.create(config -> {
+                        config.routes.before(ctx -> com.playground.vacation.shared.adapter.in.http.RequestActor.set(
+                                        ctx, com.playground.vacation.shared.application.security.SystemActor.BOOTSTRAP));
+                        UserRoutes.register(config.routes, userController);
+                });
 
                 app.start(0);
 

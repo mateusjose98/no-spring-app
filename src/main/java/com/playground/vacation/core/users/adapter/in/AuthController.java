@@ -17,6 +17,7 @@ import com.playground.vacation.shared.application.result.ResultType;
 import com.playground.vacation.shared.domain.validation.ValidationError;
 import com.playground.vacation.shared.security.JwtTokenService;
 import com.playground.vacation.shared.security.RevokedTokenCache;
+import com.playground.vacation.shared.adapter.in.http.RequestActor;
 
 import io.javalin.http.Context;
 
@@ -112,12 +113,11 @@ public final class AuthController {
 
   /** POST /auth/logout — protected endpoint; requires valid JWT. */
   public void logout(Context ctx) {
-    var principal = (JwtTokenService.Principal) ctx.attribute("principal");
+    var actor = (com.playground.vacation.shared.application.security.AuthenticatedActor) RequestActor.required(ctx);
 
-    var result = logoutUseCase.execute(new LogoutInput(principal.sessionId()));
+    var result = logoutUseCase.execute(new LogoutInput(actor.sessionId()));
 
     if (result.isSuccess()) {
-      revokedTokenCache.revoke(principal.tokenId(), principal.expiresAt());
       clearRefreshTokenCookie(ctx);
       ctx.status(200);
       ctx.json(ApiResponse.success(null));
@@ -130,13 +130,12 @@ public final class AuthController {
 
   /** POST /auth/logout/all — protected endpoint; invalidates all sessions. */
   public void logoutAll(Context ctx) {
-    var principal = (JwtTokenService.Principal) ctx.attribute("principal");
+    var actor = (com.playground.vacation.shared.application.security.AuthenticatedActor) RequestActor.required(ctx);
 
     var result = logoutAllDevicesUseCase.execute(
-        new LogoutAllInput(principal.userId()));
+        new LogoutAllInput(actor.userId()));
 
     if (result.isSuccess()) {
-      revokedTokenCache.revoke(principal.tokenId(), principal.expiresAt());
       clearRefreshTokenCookie(ctx);
       ctx.status(200);
       ctx.json(ApiResponse.success(null));

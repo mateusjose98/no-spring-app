@@ -56,7 +56,7 @@ class CreateUserServiceTest {
                                 " JOHN@EXAMPLE.COM ",
                                 "ValidPass1!",
                                 Set.of(UserPermission.USER_READ),
-                                null);
+                                com.playground.vacation.shared.application.security.SystemActor.BOOTSTRAP);
 
                 var result = service.execute(input);
 
@@ -156,7 +156,8 @@ class CreateUserServiceTest {
                                 .thenReturn(Optional.of(existingUser));
 
                 var input = new CreateUserInput(
-                                "John Doe", "john@example.com", "ValidPass1!", Set.of(), null);
+                                "John Doe", "john@example.com", "ValidPass1!", Set.of(),
+                                com.playground.vacation.shared.application.security.SystemActor.BOOTSTRAP);
 
                 var result = service.execute(input);
 
@@ -174,12 +175,10 @@ class CreateUserServiceTest {
 
         @Test
         void shouldReturnForbiddenWhenCallerLacksUserWritePermission() {
-                var callerId = java.util.UUID.randomUUID();
-                var caller = createValidUser("Caller", "caller@example.com");
-                when(userRepository.findById(callerId)).thenReturn(Optional.of(caller));
-
                 var input = new CreateUserInput(
-                                "John Doe", "john@example.com", "ValidPass1!", Set.of(), callerId);
+                                "John Doe", "john@example.com", "ValidPass1!", Set.of(),
+                                new com.playground.vacation.shared.application.security.AuthenticatedActor(
+                                                java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), Set.of()));
 
                 var result = service.execute(input);
 
@@ -213,4 +212,4 @@ class CreateUserServiceTest {
                 return User.create(name, email, notification).orElseThrow();
         }
 
-}
+}

@@ -2,6 +2,7 @@ package com.playground.vacation.core.users.adapter.out;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Objects;
@@ -84,6 +85,50 @@ public final class JdbiUserSessionRepository implements UserSessionRepository {
         .bind("id", id)
         .map(new SessionRowMapper())
         .findOne());
+  }
+
+  @Override
+  public RefreshTokenRotationResult rotateRefreshToken(
+      String currentRefreshTokenHash,
+      UserSession replacementSession) {
+    Objects.requireNonNull(currentRefreshTokenHash, "Current refresh token hash is required");
+    Objects.requireNonNull(replacementSession, "Replacement session is required");
+
+    return jdbi.inTransaction(handle -> {
+      var current = handle.createQuery("""
+          SELECT id, user_id, refresh_token_hash, expires_at, revoked_at, revocation_reason,
+                 created_at, last_used_at, device_info, ip_address
+          FROM user_sessions WHERE refresh_token_hash = :hash FOR UPDATE
+          """)
+          .bind("hash", currentRefreshTokenHash)
+          .map(new SessionRowMapper())
+          .findOne();
+      if (current.isEmpty()) {
+        return new RefreshTokenRotationResult(RefreshTokenRotationResult.Status.INVALID, null);
+      }
+      if (current.get().isRevoked()) {
+        return new RefreshTokenRotationResult(RefreshTokenRotationResult.Status.REVOKED, current.get());
+      }
+      if (!current.get().isActive()) {
+        return new RefreshTokenRotationResult(RefreshTokenRotationResult.Status.INVALID, current.get());
+      }
+      handle.createUpdate("""
+          UPDATE user_sessions SET revoked_at = CURRENT_TIMESTAMP, revocation_reason = 'ROTATED'
+          WHERE id = :id AND revoked_at IS NULL
+          """).bind("id", current.get().id()).execute();
+      handle.createUpdate("""
+          INSERT INTO user_sessions (id, user_id, refresh_token_hash, expires_at, revoked_at,
+            revocation_reason, created_at, last_used_at, device_info, ip_address)
+          VALUES (:id, :userId, :refreshTokenHash, :expiresAt, :revokedAt, :revocationReason,
+            :createdAt, :lastUsedAt, :deviceInfo, :ipAddress)
+          """)
+          .bind("id", replacementSession.id()).bind("userId", replacementSession.userId())
+          .bind("refreshTokenHash", replacementSession.refreshTokenHash()).bind("expiresAt", replacementSession.expiresAt())
+          .bindNull("revokedAt", Types.TIMESTAMP_WITH_TIMEZONE).bindNull("revocationReason", Types.VARCHAR).bind("createdAt", replacementSession.createdAt())
+          .bind("lastUsedAt", replacementSession.lastUsedAt()).bind("deviceInfo", replacementSession.deviceInfo().orElse(null))
+          .bind("ipAddress", replacementSession.ipAddress().orElse(null)).execute();
+      return new RefreshTokenRotationResult(RefreshTokenRotationResult.Status.ROTATED, current.get());
+    });
   }
 
   @Override

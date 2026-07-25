@@ -12,7 +12,7 @@ import com.playground.vacation.core.users.application.port.in.GetUserByIdUseCase
 import com.playground.vacation.shared.adapter.in.http.ApiResponse;
 import com.playground.vacation.shared.application.result.ResultType;
 import com.playground.vacation.shared.domain.validation.ValidationError;
-import com.playground.vacation.shared.security.JwtTokenService;
+import com.playground.vacation.shared.adapter.in.http.RequestActor;
 
 import io.javalin.http.Context;
 
@@ -71,9 +71,6 @@ public final class UserController {
   }
 
   public void create(Context context) {
-    var principal = (JwtTokenService.Principal) context.attribute("principal");
-    var callerId = principal != null ? principal.userId() : null;
-
     var request = context.bodyAsClass(CreateUserRequest.class);
 
     var input = new CreateUserInput(
@@ -83,7 +80,7 @@ public final class UserController {
         request.permissions() != null
             ? request.permissions()
             : java.util.Set.of(),
-        callerId);
+        RequestActor.required(context));
 
     var result = createUserUseCase.execute(input);
 

@@ -83,9 +83,6 @@ public final class RefreshTokenService implements RefreshTokenUseCase {
 
     var user = userOpt.get();
 
-    // Rotate: revoke old session, create new one.
-    sessionRepository.revoke(session.id(), "ROTATED");
-
     var newRawToken = LoginService.generateRefreshToken();
     var newTokenHash = LoginService.hashToken(newRawToken);
     var expiresAt = Instant.now()
@@ -95,8 +92,15 @@ public final class RefreshTokenService implements RefreshTokenUseCase {
     var newSession = UserSession.create(
         user.id(), newTokenHash, expiresAt,
         input.deviceInfo(), input.clientIp());
-
-    sessionRepository.save(newSession);
+    var rotation = sessionRepository.rotateRefreshToken(tokenHash, newSession);
+    if (rotation.status() == com.playground.vacation.core.users.application.port.out.UserSessionRepository.RefreshTokenRotationResult.Status.REVOKED) {
+      sessionRepository.revokeAll(session.userId(), "REFRESH_TOKEN_REUSE_DETECTED");
+      return UseCaseResult.unauthorized(ValidationError.global(
+          "SESSION_COMPROMISED", "Session was terminated due to suspicious activity"));
+    }
+    if (rotation.status() != com.playground.vacation.core.users.application.port.out.UserSessionRepository.RefreshTokenRotationResult.Status.ROTATED) {
+      return UseCaseResult.unauthorized(INVALID_TOKEN_ERROR);
+    }
 
     var accessToken = jwtTokenService.issue(
         user.id(), newSession.id(), user.sessionVersion());

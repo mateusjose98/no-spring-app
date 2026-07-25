@@ -39,10 +39,13 @@ class GetUserByIdHttpIntegrationTest {
   void setUp() {
     database = DatabaseFactory.create(ApplicationProperties.load());
     var repository = new JdbiUserRepository(database.jdbi());
-    app = Javalin.create(config -> UserRoutes.register(config.routes,
-        new UserController(
+    app = Javalin.create(config -> {
+      config.routes.before(ctx -> com.playground.vacation.shared.adapter.in.http.RequestActor.set(
+          ctx, com.playground.vacation.shared.application.security.SystemActor.BOOTSTRAP));
+      UserRoutes.register(config.routes, new UserController(
             new CreateUserService(repository, new Argon2PasswordHasher()),
-            new GetUserByIdService(repository))));
+            new GetUserByIdService(repository)));
+    });
     app.start(0);
     httpClient = HttpClient.newHttpClient();
     objectMapper = new ObjectMapper();
