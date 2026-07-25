@@ -22,9 +22,11 @@ public final class RegisterStockExitService implements RegisterStockExitUseCase 
     if (input == null)
       return UseCaseResult.validationFailure(List.of(ValidationError.global(
           "REGISTER_STOCK_EXIT_INPUT_REQUIRED", "Register stock exit input is required")));
+
     var notification = new ValidationNotification();
     var optionalMovement = InventoryMovement.createExit(input.productId(), input.userId(), input.quantity(),
         input.reason(), notification);
+
     if (notification.hasErrors())
       return UseCaseResult.validationFailure(notification.errors());
     var movement = optionalMovement.orElseThrow();
