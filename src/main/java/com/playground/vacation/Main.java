@@ -7,6 +7,9 @@ import com.playground.vacation.bootstrap.JavalinFactory;
 import com.playground.vacation.core.products.application.service.CreateProductService;
 import com.playground.vacation.core.products.adapter.out.JdbiProductRepository;
 import com.playground.vacation.core.supplier.adapter.in.SupplierController;
+import com.playground.vacation.core.inventory.adapter.in.InventoryController;
+import com.playground.vacation.core.inventory.adapter.out.JdbiInventoryUnitOfWork;
+import com.playground.vacation.core.inventory.application.service.RegisterStockEntryService;
 import com.playground.vacation.core.products.adapter.in.ProductController;
 import com.playground.vacation.core.supplier.adapter.out.JdbiSupplierRepository;
 import com.playground.vacation.core.supplier.application.service.CreateSupplierService;
@@ -26,6 +29,10 @@ public final class Main {
         var userRepository = new JdbiUserRepository(database.jdbi());
         var supplierRepository = new JdbiSupplierRepository(database.jdbi());
         var productRepository = new JdbiProductRepository(database.jdbi());
+        var inventoryUnitOfWork = new JdbiInventoryUnitOfWork(
+                database.jdbi());
+        var registerStockEntryService = new RegisterStockEntryService(
+                inventoryUnitOfWork);
         var createUserService = new CreateUserService(userRepository);
         var getUserByIdService = new GetUserByIdService(userRepository);
         var createSupplierService = new CreateSupplierService(supplierRepository);
@@ -35,12 +42,14 @@ public final class Main {
                 createUserService, getUserByIdService);
         var supplierController = new SupplierController(createSupplierService);
         var productController = new ProductController(createProductService);
-
+        var inventoryController = new InventoryController(
+                registerStockEntryService);
         var app = JavalinFactory.create(
                 applicationInfo,
                 userController,
                 supplierController,
-                productController);
+                productController,
+                inventoryController);
 
         Runtime.getRuntime().addShutdownHook(new Thread(database::close));
         app.start(8080);

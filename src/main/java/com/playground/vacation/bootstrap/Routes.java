@@ -4,11 +4,12 @@ import java.time.Instant;
 
 import io.javalin.config.RoutesConfig;
 
-import java.time.Instant;
 import java.util.Objects;
 
+import com.playground.vacation.core.inventory.adapter.in.InventoryController;
 import com.playground.vacation.core.products.adapter.in.ProductController;
 import com.playground.vacation.core.products.adapter.in.ProductRoutes;
+import com.playground.vacation.core.inventory.adapter.in.InventoryRoutes;
 import com.playground.vacation.core.supplier.adapter.in.SupplierController;
 import com.playground.vacation.core.users.adapter.in.UserController;
 import com.playground.vacation.core.users.adapter.in.UserRoutes;
@@ -23,7 +24,9 @@ public final class Routes {
       RoutesConfig routes,
       ApplicationInfo applicationInfo,
       UserController userController,
-      SupplierController supplierController, ProductController productController) {
+      SupplierController supplierController,
+      ProductController productController,
+      InventoryController inventoryController) {
     Objects.requireNonNull(routes, "Routes are required");
     Objects.requireNonNull(
         applicationInfo,
@@ -33,6 +36,7 @@ public final class Routes {
     UserRoutes.register(routes, userController);
     SupplierRoutes.register(routes, supplierController);
     ProductRoutes.register(routes, productController);
+    InventoryRoutes.register(routes, inventoryController);
   }
 
   private static void registerHealthRoute(

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.playground.vacation.core.products.adapter.in.ProductController;
 import com.playground.vacation.core.supplier.adapter.in.SupplierController;
 import com.playground.vacation.core.users.adapter.in.UserController;
+import com.playground.vacation.core.inventory.adapter.in.InventoryController;
 import com.playground.vacation.shared.adapter.in.http.GlobalExceptionHandler;
 
 import io.javalin.Javalin;
@@ -18,7 +19,8 @@ public final class JavalinFactory {
       ApplicationInfo applicationInfo,
       UserController userController,
       SupplierController supplierController,
-      ProductController productController) {
+      ProductController productController,
+      InventoryController inventoryController) {
     var jsonMapper = createJsonMapper();
 
     return Javalin.create(config -> {
@@ -31,7 +33,8 @@ public final class JavalinFactory {
           applicationInfo,
           userController,
           supplierController,
-          productController);
+          productController,
+          inventoryController);
     });
   }
 
