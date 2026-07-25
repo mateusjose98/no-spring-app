@@ -6,6 +6,7 @@ import com.playground.vacation.core.supplier.adapter.in.SupplierController;
 import com.playground.vacation.core.users.adapter.in.UserController;
 import com.playground.vacation.core.inventory.adapter.in.InventoryController;
 import com.playground.vacation.shared.adapter.in.http.GlobalExceptionHandler;
+import com.playground.vacation.shared.adapter.in.http.HttpRequestLogger;
 
 import io.javalin.Javalin;
 import io.javalin.json.JavalinJackson;
@@ -26,6 +27,7 @@ public final class JavalinFactory {
     return Javalin.create(config -> {
       config.startup.showJavalinBanner = false;
       config.jsonMapper(jsonMapper);
+      HttpRequestLogger.register(config);
       GlobalExceptionHandler.register(
           config.routes);
       Routes.register(
