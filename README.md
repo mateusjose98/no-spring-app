@@ -9,6 +9,7 @@ Requer JDK 21 e Maven 3.9+.
 ```bash
 mvn clean compile exec:java
 mvn test
+mvn clean package
 ```
 
 O servidor inicia na porta `8080` por padrão. Todas as respostas de negócio usam:
@@ -17,7 +18,7 @@ O servidor inicia na porta `8080` por padrão. Todas as respostas de negócio us
 { "success": true, "data": {}, "errors": [] }
 ```
 
-Em falhas, `success` é `false`, `data` é `null` e `errors` contém itens `{ "code", "field", "message" }`. Status: 422 para validação, 404 para não encontrado e 409 para conflito.
+Em falhas, `success` é `false`, `data` é `null` e `errors` contém itens `{ "code", "field", "message" }`. Status: 400 para requisição inválida, 404 para não encontrado, 409 para conflito, 422 para validação e 500 para falhas inesperadas.
 
 ## Especificação dos casos de uso
 
@@ -92,6 +93,10 @@ Em falhas, `success` é `false`, `data` é `null` e `errors` contém itens `{ "c
 **Caminho padrão:** valida produto, usuário e dados da movimentação; bloqueia o saldo na transação; grava movimento `EXIT` e reduz o saldo.
 
 **Caminhos alternativos:** validações e recursos inexistentes seguem os mesmos códigos da entrada. Saldo inexistente ou inferior à quantidade solicitada retorna 422 `INVENTORY_INSUFFICIENT_STOCK`; o banco não é alterado.
+
+### Casos de uso internos ainda não publicados por HTTP
+
+`FindProductUseCase` consulta produtos por ID ou por trecho do nome. `GetSupplierUseCase` consulta fornecedores por ID ou documento fiscal. Ambos possuem implementação e testes unitários, mas não estão conectados ao `Main` nem têm rotas HTTP registradas; portanto, não fazem parte da API pública atual.
 
 ## Operação técnica
 
