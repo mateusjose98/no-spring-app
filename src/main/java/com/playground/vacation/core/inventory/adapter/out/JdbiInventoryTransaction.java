@@ -125,6 +125,7 @@ final class JdbiInventoryTransaction
             id,
             product_id,
             user_id,
+            actor_id,
             movement_type,
             quantity,
             reason,
@@ -134,6 +135,7 @@ final class JdbiInventoryTransaction
             :id,
             :productId,
             :userId,
+            :actorId,
             :movementType,
             :quantity,
             :reason,
@@ -143,6 +145,7 @@ final class JdbiInventoryTransaction
         .bind("id", movement.id())
         .bind("productId", movement.productId())
         .bind("userId", movement.userId())
+        .bind("actorId", movement.actorId())
         .bind("movementType", movement.type().name())
         .bind("quantity", movement.quantity())
         .bind("reason", movement.reason())

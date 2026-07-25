@@ -36,12 +36,16 @@ public final class RegisterStockEntryService
                   "REGISTER_STOCK_ENTRY_INPUT_REQUIRED",
                   "Register stock entry input is required")));
     }
-
+    if (input.actor() == null) {
+      return UseCaseResult.unauthorized(ValidationError.global("ACTOR_REQUIRED", "Action actor is required"));
+    }
     var notification = new ValidationNotification();
 
     var optionalMovement = InventoryMovement.createEntry(
         input.productId(),
-        input.userId(),
+        input.actor() instanceof com.playground.vacation.shared.application.security.AuthenticatedActor userActor
+            ? userActor.userId() : null,
+        input.actor().auditId(),
         input.quantity(),
         input.reason(),
         notification);
@@ -49,6 +53,14 @@ public final class RegisterStockEntryService
     if (notification.hasErrors()) {
       return UseCaseResult.validationFailure(
           notification.errors());
+    }
+    if (input.actor() == null) {
+      return UseCaseResult.unauthorized(ValidationError.global(
+          "ACTOR_REQUIRED", "Authenticated actor is required"));
+    }
+    if (!input.actor().hasPermission("INVENTORY_WRITE")) {
+      return UseCaseResult.forbidden(ValidationError.global(
+          "INVENTORY_WRITE_PERMISSION_REQUIRED", "Caller does not have INVENTORY_WRITE permission"));
     }
 
     var movement = optionalMovement.orElseThrow(
@@ -66,7 +78,7 @@ public final class RegisterStockEntryService
                 "Inventory product was not found"));
       }
 
-      if (!transaction.userExists(
+      if (movement.userId() != null && !transaction.userExists(
           movement.userId())) {
 
         return UseCaseResult.notFound(

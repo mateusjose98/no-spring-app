@@ -38,6 +38,10 @@ import com.playground.vacation.core.users.adapter.in.UserRoutes;
 import com.playground.vacation.core.users.adapter.out.JdbiUserRepository;
 import com.playground.vacation.core.users.application.service.CreateUserService;
 import com.playground.vacation.core.users.application.service.GetUserByIdService;
+import com.playground.vacation.shared.adapter.in.http.RequestActor;
+import com.playground.vacation.shared.application.security.Actor;
+import com.playground.vacation.shared.application.security.AuthenticatedActor;
+import com.playground.vacation.shared.application.security.SystemActor;
 import com.playground.vacation.shared.security.Argon2PasswordHasher;
 
 import io.javalin.Javalin;
@@ -48,6 +52,7 @@ class RegisterStockExitIntegrationTest {
   private Javalin app;
   private HttpClient httpClient;
   private ObjectMapper objectMapper;
+  private Actor requestActor = SystemActor.STOCK_IMPORT;
 
   @BeforeEach
   void setUp() {
@@ -57,6 +62,7 @@ class RegisterStockExitIntegrationTest {
     var productRepository = new JdbiProductRepository(database.jdbi());
     var inventoryUnitOfWork = new JdbiInventoryUnitOfWork(database.jdbi());
     app = Javalin.create(config -> {
+      config.routes.before(ctx -> RequestActor.set(ctx, requestActor));
       SupplierRoutes.register(config.routes, new SupplierController(new CreateSupplierService(supplierRepository)));
       UserRoutes.register(config.routes, new UserController(
           new CreateUserService(userRepository, new Argon2PasswordHasher()), new GetUserByIdService(userRepository)));
@@ -153,6 +159,9 @@ class RegisterStockExitIntegrationTest {
 
   private HttpResponse<String> inventoryPost(String path, UUID productId, UUID userId, long quantity, String reason)
       throws Exception {
+    requestActor = userId == null
+        ? SystemActor.STOCK_IMPORT
+        : new AuthenticatedActor(userId, java.util.UUID.randomUUID(), java.util.Set.of("INVENTORY_WRITE"));
     return post(path, """
         { "productId": "%s", "userId": "%s", "quantity": %d, "reason": "%s" }
         """.formatted(productId, userId, quantity, reason));

@@ -37,6 +37,10 @@ import com.playground.vacation.core.users.adapter.in.UserRoutes;
 import com.playground.vacation.core.users.adapter.out.JdbiUserRepository;
 import com.playground.vacation.core.users.application.service.CreateUserService;
 import com.playground.vacation.core.users.application.service.GetUserByIdService;
+import com.playground.vacation.shared.adapter.in.http.RequestActor;
+import com.playground.vacation.shared.application.security.Actor;
+import com.playground.vacation.shared.application.security.AuthenticatedActor;
+import com.playground.vacation.shared.application.security.SystemActor;
 import com.playground.vacation.shared.security.Argon2PasswordHasher;
 
 import io.javalin.Javalin;
@@ -47,6 +51,7 @@ class RegisterStockEntryIntegrationTest {
         private Javalin app;
         private HttpClient httpClient;
         private ObjectMapper objectMapper;
+        private Actor requestActor = SystemActor.STOCK_IMPORT;
 
         @BeforeEach
         void setUp() {
@@ -83,6 +88,7 @@ class RegisterStockEntryIntegrationTest {
                                 registerStockEntryService);
 
                 app = Javalin.create(config -> {
+                        config.routes.before(ctx -> RequestActor.set(ctx, requestActor));
                         SupplierRoutes.register(
                                         config.routes,
                                         supplierController);
@@ -279,7 +285,7 @@ class RegisterStockEntryIntegrationTest {
                                 body.get("data").isNull());
 
                 assertEquals(
-                                4,
+                                3,
                                 body.get("errors").size());
 
                 assertEquals(
@@ -288,15 +294,11 @@ class RegisterStockEntryIntegrationTest {
 
                 assertEquals(
                                 "INVENTORY_QUANTITY_INVALID",
-                                body.at("/errors/2/code").asText());
+                                body.at("/errors/1/code").asText());
 
                 assertEquals(
                                 "INVENTORY_REASON_REQUIRED",
-                                body.at("/errors/3/code").asText());
-
-                assertEquals(
-                                "INVENTORY_USER_ID_REQUIRED",
-                                body.at("/errors/1/code").asText());
+                                body.at("/errors/2/code").asText());
         }
 
         @Test
@@ -430,6 +432,11 @@ class RegisterStockEntryIntegrationTest {
                         UUID userId,
                         long quantity,
                         String reason) throws Exception {
+
+                requestActor = userId == null
+                                ? SystemActor.STOCK_IMPORT
+                                : new AuthenticatedActor(userId, java.util.UUID.randomUUID(),
+                                                java.util.Set.of("INVENTORY_WRITE"));
 
                 var productIdJson = productId == null
                                 ? "null"

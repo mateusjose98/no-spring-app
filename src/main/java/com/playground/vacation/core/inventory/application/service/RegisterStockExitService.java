@@ -22,19 +22,26 @@ public final class RegisterStockExitService implements RegisterStockExitUseCase 
     if (input == null)
       return UseCaseResult.validationFailure(List.of(ValidationError.global(
           "REGISTER_STOCK_EXIT_INPUT_REQUIRED", "Register stock exit input is required")));
-
+    if (input.actor() == null)
+      return UseCaseResult.unauthorized(ValidationError.global("ACTOR_REQUIRED", "Action actor is required"));
     var notification = new ValidationNotification();
-    var optionalMovement = InventoryMovement.createExit(input.productId(), input.userId(), input.quantity(),
+    var optionalMovement = InventoryMovement.createExit(input.productId(), input.actor() instanceof com.playground.vacation.shared.application.security.AuthenticatedActor userActor ? userActor.userId() : null, input.actor().auditId(), input.quantity(),
         input.reason(), notification);
 
     if (notification.hasErrors())
       return UseCaseResult.validationFailure(notification.errors());
+    if (input.actor() == null)
+      return UseCaseResult.unauthorized(ValidationError.global(
+          "ACTOR_REQUIRED", "Authenticated actor is required"));
+    if (!input.actor().hasPermission("INVENTORY_WRITE"))
+      return UseCaseResult.forbidden(ValidationError.global(
+          "INVENTORY_WRITE_PERMISSION_REQUIRED", "Caller does not have INVENTORY_WRITE permission"));
     var movement = optionalMovement.orElseThrow();
     return unitOfWork.execute(transaction -> {
       if (!transaction.productExists(movement.productId()))
         return UseCaseResult.notFound(
             ValidationError.field("INVENTORY_PRODUCT_NOT_FOUND", "productId", "Inventory product was not found"));
-      if (!transaction.userExists(movement.userId()))
+      if (movement.userId() != null && !transaction.userExists(movement.userId()))
         return UseCaseResult
             .notFound(ValidationError.field("INVENTORY_USER_NOT_FOUND", "userId", "Inventory user was not found"));
       var balance = transaction.findBalanceForUpdate(movement.productId());

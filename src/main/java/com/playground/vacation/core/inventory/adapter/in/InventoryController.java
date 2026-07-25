@@ -10,6 +10,7 @@ import com.playground.vacation.core.inventory.application.port.in.RegisterStockE
 import com.playground.vacation.core.inventory.adapter.in.dto.RegisterStockExitRequest;
 import com.playground.vacation.shared.adapter.in.http.ApiResponse;
 import com.playground.vacation.shared.application.result.ResultType;
+import com.playground.vacation.shared.adapter.in.http.RequestActor;
 
 import io.javalin.http.Context;
 
@@ -39,7 +40,7 @@ public final class InventoryController {
     var result = Objects.requireNonNull(registerStockExitUseCase,
         "Register stock exit use case is required").execute(
             new RegisterStockExitInput(
-                request.productId(), request.userId(), request.quantity(), request.reason()));
+                request.productId(), request.quantity(), request.reason(), RequestActor.required(context)));
     if (result.isSuccess()) {
       context.status(201);
       context.json(ApiResponse.success(result.requiredData()));
@@ -55,9 +56,9 @@ public final class InventoryController {
 
     var input = new RegisterStockEntryInput(
         request.productId(),
-        request.userId(),
         request.quantity(),
-        request.reason());
+        request.reason(),
+        RequestActor.required(context));
 
     var result = registerStockEntryUseCase.execute(input);
 

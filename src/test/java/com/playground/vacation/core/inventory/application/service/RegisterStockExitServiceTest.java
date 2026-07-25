@@ -60,10 +60,10 @@ class RegisterStockExitServiceTest {
 
   @Test
   void shouldNotStartTransactionForInvalidInput() {
-    var result = service.execute(new RegisterStockExitInput(null, null, 0, ""));
+    var result = service.execute(new RegisterStockExitInput(null, UUID.randomUUID(), 0, ""));
 
     assertEquals(ResultType.VALIDATION_ERROR, result.type());
-    assertEquals(4, result.errors().size());
+    assertEquals(3, result.errors().size());
     verifyNoInteractions(unitOfWork);
   }
 

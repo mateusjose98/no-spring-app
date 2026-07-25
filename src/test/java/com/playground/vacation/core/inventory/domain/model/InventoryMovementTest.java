@@ -48,10 +48,10 @@ class InventoryMovementTest {
     assertTrue(movement.isEmpty());
     assertEquals(1, notification.errors().size());
     assertEquals(
-        "INVENTORY_USER_ID_REQUIRED",
+        "INVENTORY_ACTOR_REQUIRED",
         notification.errors().getFirst().code());
     assertEquals(
-        "userId",
+        "actorId",
         notification.errors().getFirst().field());
   }
 }

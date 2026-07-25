@@ -16,6 +16,7 @@ public final class InventoryMovement {
   private final UUID id;
   private final UUID productId;
   private final UUID userId;
+  private final String actorId;
   private final InventoryMovementType type;
   private final long quantity;
   private final String reason;
@@ -25,6 +26,7 @@ public final class InventoryMovement {
       UUID id,
       UUID productId,
       UUID userId,
+      String actorId,
       InventoryMovementType type,
       long quantity,
       String reason,
@@ -32,7 +34,8 @@ public final class InventoryMovement {
 
     this.id = Objects.requireNonNull(id);
     this.productId = Objects.requireNonNull(productId);
-    this.userId = Objects.requireNonNull(userId);
+    this.userId = userId;
+    this.actorId = Objects.requireNonNull(actorId, "Actor id is required");
     this.type = Objects.requireNonNull(type);
     this.quantity = quantity;
     this.reason = Objects.requireNonNull(reason);
@@ -42,6 +45,7 @@ public final class InventoryMovement {
   public static Optional<InventoryMovement> createEntry(
       UUID productId,
       UUID userId,
+      String actorId,
       long quantity,
       String reason,
       ValidationNotification notification) {
@@ -54,7 +58,7 @@ public final class InventoryMovement {
 
     validate(
         productId,
-        userId,
+        actorId,
         quantity,
         normalizedReason,
         notification);
@@ -68,34 +72,47 @@ public final class InventoryMovement {
             UUID.randomUUID(),
             productId,
             userId,
+            actorId,
             InventoryMovementType.ENTRY,
             quantity,
             normalizedReason,
             Instant.now().truncatedTo(ChronoUnit.MICROS)));
   }
 
+  public static Optional<InventoryMovement> createEntry(
+      UUID productId, UUID userId, long quantity, String reason, ValidationNotification notification) {
+    return createEntry(productId, userId, userId == null ? "" : "user:" + userId, quantity, reason, notification);
+  }
+
   public static Optional<InventoryMovement> createExit(
       UUID productId,
       UUID userId,
+      String actorId,
       long quantity,
       String reason,
       ValidationNotification notification) {
     Objects.requireNonNull(notification, "Validation notification is required");
     var normalizedReason = normalizeReason(reason);
-    validate(productId, userId, quantity, normalizedReason, notification);
+    validate(productId, actorId, quantity, normalizedReason, notification);
     if (notification.hasErrors()) {
       return Optional.empty();
     }
     return Optional.of(new InventoryMovement(
-        UUID.randomUUID(), productId, userId, InventoryMovementType.EXIT,
+        UUID.randomUUID(), productId, userId, actorId, InventoryMovementType.EXIT,
         quantity, normalizedReason,
         Instant.now().truncatedTo(ChronoUnit.MICROS)));
+  }
+
+  public static Optional<InventoryMovement> createExit(
+      UUID productId, UUID userId, long quantity, String reason, ValidationNotification notification) {
+    return createExit(productId, userId, userId == null ? "" : "user:" + userId, quantity, reason, notification);
   }
 
   public static InventoryMovement restore(
       UUID id,
       UUID productId,
       UUID userId,
+      String actorId,
       InventoryMovementType type,
       long quantity,
       String reason,
@@ -105,6 +122,7 @@ public final class InventoryMovement {
         id,
         productId,
         userId,
+        actorId,
         type,
         quantity,
         reason,
@@ -113,7 +131,7 @@ public final class InventoryMovement {
 
   private static void validate(
       UUID productId,
-      UUID userId,
+      String actorId,
       long quantity,
       String reason,
       ValidationNotification notification) {
@@ -126,12 +144,12 @@ public final class InventoryMovement {
               "Inventory product id is required"));
     }
 
-    if (userId == null) {
+    if (actorId == null || actorId.isBlank()) {
       notification.add(
           ValidationError.field(
-              "INVENTORY_USER_ID_REQUIRED",
-              "userId",
-              "Inventory user id is required"));
+              "INVENTORY_ACTOR_REQUIRED",
+              "actorId",
+              "Inventory actor is required"));
     }
 
     if (quantity <= 0) {
@@ -178,6 +196,8 @@ public final class InventoryMovement {
   public UUID userId() {
     return userId;
   }
+
+  public String actorId() { return actorId; }
 
   public InventoryMovementType type() {
     return type;

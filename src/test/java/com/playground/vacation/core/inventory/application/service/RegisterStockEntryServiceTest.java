@@ -79,7 +79,7 @@ class RegisterStockEntryServiceTest {
   }
 
   @Test
-  void shouldReturnValidationErrorWithoutExecutingTransactionWhenUserIsMissing() {
+  void shouldReturnUnauthorizedWhenActorIsNull() {
     var result = service.execute(new RegisterStockEntryInput(
         UUID.randomUUID(),
         null,
@@ -87,9 +87,9 @@ class RegisterStockEntryServiceTest {
         "Initial stock"));
 
     assertTrue(result.isFailure());
-    assertEquals(ResultType.VALIDATION_ERROR, result.type());
+    assertEquals(ResultType.UNAUTHORIZED, result.type());
     assertEquals(
-        "INVENTORY_USER_ID_REQUIRED",
+        "ACTOR_REQUIRED",
         result.errors().getFirst().code());
 
     verifyNoInteractions(unitOfWork);
