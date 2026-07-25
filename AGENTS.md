@@ -147,3 +147,9 @@ Esse fluxo mantem a regra de negocio independente da infraestrutura e assegura q
 5. Adicione DTO, controller e routes finos; registre-os em `Routes`.
 6. Conecte tudo manualmente em `Main` e atualize a assinatura de `JavalinFactory` se necessario.
 7. Adicione testes unitarios e/ou de integracao e execute `mvn test`.
+
+## Entrega e Git
+
+- Uma funcionalidade vertical so esta concluida quando dominio, ports, service, infraestrutura HTTP/Jdbi e seus testes necessarios estiverem implementados e `mvn test` passar.
+- Ao concluir uma funcionalidade nessas condicoes, crie imediatamente um commit Conventional Commits com escopo representativo, por exemplo `feat(inventory): register stock exits`.
+- Nao misture funcionalidades independentes no mesmo commit. Refactors e manutencoes devem ter commits proprios, como `refactor(bootstrap): ...` ou `chore(repository): ...`.

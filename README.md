@@ -1,72 +1,102 @@
 # No Spring App
 
-A lightweight ERP backend built with Java 21 and Javalin, without Spring Boot.
+Backend ERP em Java 21, monolito modular com arquitetura hexagonal e composição manual. Não utiliza Spring: HTTP é Javalin, persistência é Jdbi/HikariCP e o schema é versionado por Flyway.
 
-> This project is currently under development and is not ready for production use.
+## Executar
 
-## Overview
+Requer JDK 21 e Maven 3.9+.
 
-The goal of this project is to build a modular ERP application using a lightweight Java stack and hexagonal architecture.
-
-The application is structured as a modular monolith. Each business module owns its domain, use cases, ports, and adapters.
-
-Planned modules include:
-
-- Users
-- Suppliers
-- Products
-- Inventory
-- Sales
-
-## Technologies
-
-- Java 21
-- Maven
-- Javalin 7
-- Jackson
-- H2 Database
-- HikariCP
-- Jdbi
-- Flyway
-- JUnit 5
-- Mockito
-
-## Architecture
-
-The project follows hexagonal architecture principles:
-
-```text
-core/<module>
-├── domain
-├── application
-│   ├── port
-│   │   ├── in
-│   │   └── out
-│   └── service
-└── adapter
-    ├── in
-    │   └── http
-    └── out
-
- Main responsibilities:
-
-domain: business entities and domain validation
-application/port/in: use case contracts
-application/port/out: infrastructure contracts
-application/service: use case implementations
-adapter/in/http: HTTP controllers, routes, and request DTOs
-adapter/out: database and external service implementations
-bootstrap: application startup and dependency composition
-shared: reusable application and domain components
-
+```bash
+mvn clean compile exec:java
+mvn test
 ```
-## Requirements
-JDK 21
-Maven 3.9 or newer
 
+O servidor inicia na porta `8080` por padrão. Todas as respostas de negócio usam:
 
-Running the Application
+```json
+{ "success": true, "data": {}, "errors": [] }
+```
 
-Run the application with Maven:
+Em falhas, `success` é `false`, `data` é `null` e `errors` contém itens `{ "code", "field", "message" }`. Status: 422 para validação, 404 para não encontrado e 409 para conflito.
 
-`mvn clean compile exec:java`
+## Especificação dos casos de uso
+
+### Criar usuário — `CreateUserUseCase`
+
+**Acesso:** `POST /users`.
+
+**Entrada:** `name` é o nome (3 a 150 caracteres); `email` é o e-mail único do usuário. Nome é removido de espaços externos; e-mail é removido de espaços e normalizado para minúsculas.
+
+**Saída de sucesso (201):** `id` UUID, `name`, `email`, `active: true` e `createdAt` em ISO-8601.
+
+**Caminho padrão:** valida os dados, verifica se o e-mail já existe, cria o usuário ativo e o persiste.
+
+**Caminhos alternativos:** nome ausente, curto ou longo; e-mail ausente, longo ou inválido retornam 422 (`USER_*`). E-mail já cadastrado retorna 409 `USER_EMAIL_ALREADY_EXISTS` no campo `email`.
+
+### Consultar usuário por ID — `GetUserByIdUseCase`
+
+**Acesso:** `GET /users/{id}`.
+
+**Entrada:** `id` é um UUID no path.
+
+**Saída de sucesso (200):** `id`, `name`, `email`, `active` e `createdAt`.
+
+**Caminho padrão:** procura o usuário pelo identificador e devolve seu estado atual.
+
+**Caminhos alternativos:** UUID malformado retorna 400 `USER_ID_INVALID`; ID nulo no caso de uso retorna 422 `USER_ID_REQUIRED`; usuário inexistente retorna 404 `USER_NOT_FOUND`.
+
+### Criar fornecedor — `CreateSupplierUseCase`
+
+**Acesso:** `POST /suppliers`.
+
+**Entrada:** `name` (obrigatório, até 150 caracteres), `taxId` (CPF/CNPJ com 11 ou 14 dígitos) e `email`. O documento mantém somente dígitos; nome tem espaços normalizados; e-mail é convertido para minúsculas.
+
+**Saída de sucesso (201):** `id`, `name`, `taxId`, `email`, `active: true` e `createdAt`.
+
+**Caminho padrão:** valida e normaliza o fornecedor, assegura unicidade de documento e e-mail e grava o cadastro.
+
+**Caminhos alternativos:** campos obrigatórios/formatos inválidos retornam 422 (`SUPPLIER_*`); documento repetido retorna 409 `SUPPLIER_TAX_ID_ALREADY_EXISTS`; e-mail repetido retorna 409 `SUPPLIER_EMAIL_ALREADY_EXISTS`.
+
+### Criar produto — `CreateProductUseCase`
+
+**Acesso:** `POST /products`.
+
+**Entrada:** `supplierId` UUID obrigatório; `sku` único, até 50 caracteres, composto por letras maiúsculas, números, `.`, `_` ou `-`; `name` obrigatório até 150; `description` até 500; `price` positivo com no máximo duas casas decimais. SKU vira maiúsculo e textos têm espaços normalizados.
+
+**Saída de sucesso (201):** `id`, `supplierId`, `sku`, `name`, `description`, `price`, `active: true` e `createdAt`.
+
+**Caminho padrão:** valida os dados, confirma que o fornecedor existe, assegura SKU único e persiste o produto.
+
+**Caminhos alternativos:** validações de campo retornam 422 (`PRODUCT_*`); fornecedor inexistente retorna 404 `PRODUCT_SUPPLIER_NOT_FOUND`; SKU repetido retorna 409 `PRODUCT_SKU_ALREADY_EXISTS`.
+
+### Registrar entrada de estoque — `RegisterStockEntryUseCase`
+
+**Acesso:** `POST /inventory/entries`.
+
+**Entrada:** `productId` e `userId` UUIDs obrigatórios; `quantity` inteiro positivo; `reason` obrigatório, até 250 caracteres, com espaços normalizados.
+
+**Saída de sucesso (201):** `movementId`, `productId`, `userId`, `quantityAdded`, `currentQuantity` e `createdAt`.
+
+**Caminho padrão:** valida produto e usuário, bloqueia o saldo do produto na transação, cria movimento `ENTRY`, cria ou atualiza o saldo e confirma ambas as gravações atomicamente.
+
+**Caminhos alternativos:** campos inválidos retornam 422 (`INVENTORY_*`); produto ou usuário inexistente retornam 404 (`INVENTORY_PRODUCT_NOT_FOUND` ou `INVENTORY_USER_NOT_FOUND`). Nenhum movimento ou saldo é gravado em falha.
+
+### Registrar saída de estoque — `RegisterStockExitUseCase`
+
+**Acesso:** `POST /inventory/exits`.
+
+**Entrada:** os mesmos campos da entrada: `productId`, `userId`, `quantity` e `reason`.
+
+**Saída de sucesso (201):** `movementId`, `productId`, `userId`, `quantityRemoved`, `currentQuantity` e `createdAt`.
+
+**Caminho padrão:** valida produto, usuário e dados da movimentação; bloqueia o saldo na transação; grava movimento `EXIT` e reduz o saldo.
+
+**Caminhos alternativos:** validações e recursos inexistentes seguem os mesmos códigos da entrada. Saldo inexistente ou inferior à quantidade solicitada retorna 422 `INVENTORY_INSUFFICIENT_STOCK`; o banco não é alterado.
+
+## Operação técnica
+
+`GET /health` responde 200 com `status: "UP"`, nome, versão e timestamp da aplicação. Corpo JSON inválido retorna 400; rota inexistente retorna 404; falhas inesperadas retornam 500, sempre no envelope padrão.
+
+## Estrutura
+
+Cada módulo segue `core/<module>/domain`, `application/port/in`, `application/port/out`, `application/service` e `adapter/in|out`. `Main` faz a composição explícita; o domínio não depende de Javalin, Jdbi ou SQL.
