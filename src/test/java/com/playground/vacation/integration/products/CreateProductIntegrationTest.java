@@ -47,6 +47,8 @@ class CreateProductIntegrationTest {
     var supplierController = new SupplierController(new CreateSupplierService(supplierRepository));
     var productController = new ProductController(new CreateProductService(productRepository, supplierRepository));
     app = Javalin.create(config -> {
+      config.routes.before(ctx -> com.playground.vacation.shared.adapter.in.http.RequestActor.set(
+          ctx, com.playground.vacation.shared.application.security.SystemActor.BOOTSTRAP));
       SupplierRoutes.register(config.routes, supplierController);
       ProductRoutes.register(config.routes, productController);
     });

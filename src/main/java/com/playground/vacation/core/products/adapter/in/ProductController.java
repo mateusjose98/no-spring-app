@@ -7,6 +7,7 @@ import com.playground.vacation.core.products.application.port.in.CreateProductUs
 import com.playground.vacation.core.products.application.port.in.CreateProductUseCase.CreateProductInput;
 import com.playground.vacation.shared.adapter.in.http.ApiResponse;
 import com.playground.vacation.shared.application.result.ResultType;
+import com.playground.vacation.shared.adapter.in.http.RequestActor;
 
 import io.javalin.http.Context;
 
@@ -31,7 +32,8 @@ public final class ProductController {
         request.sku(),
         request.name(),
         request.description(),
-        request.price());
+        request.price(),
+        RequestActor.required(context));
 
     var result = createProductUseCase.execute(input);
 

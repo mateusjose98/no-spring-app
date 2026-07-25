@@ -9,6 +9,7 @@ import com.playground.vacation.core.products.application.port.out.ProductReposit
 import com.playground.vacation.core.products.domain.model.Product;
 import com.playground.vacation.core.supplier.application.port.out.SupplierRepository;
 import com.playground.vacation.shared.application.result.UseCaseResult;
+import com.playground.vacation.shared.application.security.AuthenticatedActor;
 import com.playground.vacation.shared.domain.validation.ValidationError;
 import com.playground.vacation.shared.domain.validation.ValidationNotification;
 
@@ -41,6 +42,14 @@ public final class CreateProductService
               ValidationError.global(
                   "CREATE_PRODUCT_INPUT_REQUIRED",
                   "Create product input is required")));
+    }
+    if (input.actor() == null) {
+      return UseCaseResult.unauthorized(ValidationError.global(
+          "ACTOR_REQUIRED", "Authenticated actor is required"));
+    }
+    if (input.actor() instanceof AuthenticatedActor actor && !actor.hasPermission("INVENTORY_WRITE")) {
+      return UseCaseResult.forbidden(ValidationError.global(
+          "INVENTORY_WRITE_PERMISSION_REQUIRED", "Caller does not have INVENTORY_WRITE permission"));
     }
 
     var notification = new ValidationNotification();
