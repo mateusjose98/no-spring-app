@@ -85,6 +85,14 @@ public final class Supplier {
         createdAt);
   }
 
+  public Supplier deactivate() {
+    return new Supplier(id, name, taxId, email, false, createdAt);
+  }
+
+  public static String normalizeTaxIdForLookup(String taxId) {
+    return normalizeTaxId(taxId);
+  }
+
   private static String normalizeName(String name) {
     return name == null
         ? ""

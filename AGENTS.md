@@ -129,6 +129,21 @@ Implemente cada funcionalidade nova de dentro para fora, nesta ordem. Nao comece
 
 Esse fluxo mantem a regra de negocio independente da infraestrutura e assegura que a integracao seja uma verificacao da aplicacao funcional, nao um substituto para os testes unitarios.
 
+## Definicao obrigatoria de funcionalidade completa
+
+Quando o usuario pedir uma funcionalidade, entregue-a integralmente. 
+Nao declare uma feature como concluida, 
+nao documente-a como pronta e nao crie commit `feat` enquanto qualquer componente abaixo estiver ausente:
+
+1. Dominio: modelo, invariantes, normalizacao e validacoes.
+2. Aplicacao: port de entrada, input/output, port de saida e service.
+3. Persistencia: implementacao Jdbi de repository ou unit of work e migration Flyway quando houver alteracao de schema.
+4. HTTP: DTOs, controller, rotas e composicao explicita em `Main`/bootstrap.
+5. Testes: unitarios para dominio e service, mais integracao vertical HTTP -> controller -> use case -> Jdbi/Flyway/H2 para o comportamento principal e as falhas relevantes.
+6. Verificacao: `mvn test` deve passar sem falhas.
+
+Se um detalhe de negocio estiver genuinamente indefinido e impedir uma decisao segura, solicite a definicao antes de implementar. Fora isso, conclua todas as camadas antes de responder ao usuario.
+
 ## Testes
 
 - Todo comportamento novo ou corrigido deve vir com teste na camada mais proxima: dominio/servico unitario para regras; integracao para contrato HTTP, banco ou transacao.
@@ -150,6 +165,6 @@ Esse fluxo mantem a regra de negocio independente da infraestrutura e assegura q
 
 ## Entrega e Git
 
-- Uma funcionalidade vertical so esta concluida quando dominio, ports, service, infraestrutura HTTP/Jdbi e seus testes necessarios estiverem implementados e `mvn test` passar.
+- Uma funcionalidade vertical so esta concluida quando todos os itens da definicao obrigatoria de funcionalidade completa estiverem atendidos e `mvn test` passar.
 - Ao concluir uma funcionalidade nessas condicoes, crie imediatamente um commit Conventional Commits com escopo representativo, por exemplo `feat(inventory): register stock exits`.
 - Nao misture funcionalidades independentes no mesmo commit. Refactors e manutencoes devem ter commits proprios, como `refactor(bootstrap): ...` ou `chore(repository): ...`.
