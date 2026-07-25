@@ -2,6 +2,8 @@ package com.playground.vacation.bootstrap;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 
 public final class ApplicationProperties {
@@ -47,7 +49,13 @@ public final class ApplicationProperties {
   }
 
   public String get(String key, String defaultValue) {
-    return properties.getProperty(key, defaultValue).trim();
+    String value = properties.getProperty(key);
+
+    if (value == null || value.isBlank()) {
+      return defaultValue;
+    }
+
+    return value.trim();
   }
 
   public int getInt(String key, int defaultValue) {
@@ -64,5 +72,55 @@ public final class ApplicationProperties {
           "Property must be an integer: " + key,
           exception);
     }
+  }
+
+  public long getLong(String key, long defaultValue) {
+    String value = properties.getProperty(key);
+
+    if (value == null || value.isBlank()) {
+      return defaultValue;
+    }
+
+    try {
+      return Long.parseLong(value.trim());
+    } catch (NumberFormatException exception) {
+      throw new IllegalStateException(
+          "Property must be a long: " + key,
+          exception);
+    }
+  }
+
+  public boolean getBoolean(
+      String key,
+      boolean defaultValue) {
+
+    String value = properties.getProperty(key);
+
+    if (value == null || value.isBlank()) {
+      return defaultValue;
+    }
+
+    String normalizedValue = value.trim().toLowerCase();
+
+    return switch (normalizedValue) {
+      case "true" -> true;
+      case "false" -> false;
+      default -> throw new IllegalStateException(
+          "Property must be true or false: " + key);
+    };
+  }
+
+  public List<String> getList(String key) {
+    String value = properties.getProperty(key);
+
+    if (value == null || value.isBlank()) {
+      return List.of();
+    }
+
+    return Arrays.stream(value.split(","))
+        .map(String::trim)
+        .filter(item -> !item.isBlank())
+        .distinct()
+        .toList();
   }
 }

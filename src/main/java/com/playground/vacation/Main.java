@@ -44,19 +44,21 @@ public final class Main {
                 var productController = new ProductController(createProductService);
                 var inventoryController = new InventoryController(
                                 registerStockEntryService);
-                                
+
                 var app = JavalinFactory.create(
                                 applicationInfo,
                                 userController,
                                 supplierController,
                                 productController,
-                                inventoryController);
+                                inventoryController,
+                                properties);
 
                 Runtime.getRuntime().addShutdownHook(
                                 new Thread(() -> {
                                         app.stop();
                                         database.close();
                                 }));
-                app.start(8080);
+
+                app.start(properties.getInt("server.port", 8080));
         }
 }

@@ -21,7 +21,8 @@ public final class JavalinFactory {
       UserController userController,
       SupplierController supplierController,
       ProductController productController,
-      InventoryController inventoryController) {
+      InventoryController inventoryController,
+      ApplicationProperties properties) {
     var jsonMapper = createJsonMapper();
 
     return Javalin.create(config -> {
@@ -37,6 +38,7 @@ public final class JavalinFactory {
           supplierController,
           productController,
           inventoryController);
+      HttpConfiguration.configure(config, properties);
     });
   }
 
